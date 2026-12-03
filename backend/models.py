@@ -7,6 +7,7 @@ Author      : @tonybnya
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
+from sqlalchemy import CheckConstraint
 from sqlmodel import Field, SQLModel
 
 
@@ -20,5 +21,21 @@ class User(SQLModel, table=True):
         default_factory=lambda: datetime.now(UTC), nullable=False
     )
     updated_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC), nullable=False
+    )
+
+
+class Url(SQLModel, table=True):
+    __tablename__ = "urls"
+    __table_args__ = (
+        CheckConstraint("length(short_code) = 6", name="ck_urls_short_code_length"),
+    )
+
+    short_code: str = Field(primary_key=True, min_length=6, max_length=6)
+    is_custom_alias: bool = Field(default=False, nullable=False)
+    long_url: str = Field(max_length=2048, nullable=False)
+    user_id: UUID = Field(foreign_key="users.user_id", index=True, nullable=False)
+    expires_at: datetime | None = Field(default=None, nullable=True)
+    created_at: datetime = Field(
         default_factory=lambda: datetime.now(UTC), nullable=False
     )
