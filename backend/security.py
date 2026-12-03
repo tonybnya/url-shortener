@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 from pwdlib import PasswordHash
 
 load_dotenv()
-password_hash = PasswordHash.recommend()
+password_hash = PasswordHash.recommended()
 
 JWT_SECRET = os.getenv("JWT_SECRET")
 JWT_ALGORITHM = os.getenv("JWT_ALGORITHM")
