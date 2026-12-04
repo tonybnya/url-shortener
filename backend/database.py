@@ -11,6 +11,7 @@ from typing import Annotated
 
 from dotenv import load_dotenv
 from fastapi import Depends
+from sqlalchemy import event
 from sqlalchemy.engine import Engine
 from sqlalchemy.engine.url import URL
 from sqlmodel import Session, SQLModel, create_engine
@@ -32,8 +33,16 @@ db_path.parent.mkdir(parents=True, exist_ok=True)
 sqlite_url = URL.create(drivername="sqlite+pysqlite", database=str(db_path))
 
 engine: Engine = create_engine(
-    sqlite_url, connect_args={"check_same_thread": False}
+    sqlite_url, connect_args={"check_same_thread": False, "timeout": 30}
 )
+
+
+@event.listens_for(engine, "connect")
+def enable_sqlite_pragmas(dbapi_connection, connection_record) -> None:
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA journal_mode=WAL")
+    cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.close()
 
 
 def create_db_and_tables() -> None:
