@@ -73,16 +73,3 @@ class UrlRead(SQLModel):
     user_id: UUID
     expires_at: datetime | None
     created_at: datetime
-
-
-class UrlCursorPage(BaseModel, Generic[T]):
-    data: T
-    next: str | None = None
-    has_more: bool
-
-
-class UrlOffsetPage(BaseModel, Generic[T]):
-    data: T
-    next: str | None
-    prev: str | None
-    count: int

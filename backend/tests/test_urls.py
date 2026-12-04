@@ -1,0 +1,81 @@
+"""
+Script Name : test_urls.py
+Description : URL endpoint tests
+Author      : @tonybnya
+"""
+
+from datetime import UTC, datetime, timedelta
+
+BASE = "/api/v1"
+
+
+def auth_headers(client, username: str = "tony") -> dict[str, str]:
+    credentials = {"username": username, "password": "secret123"}
+    client.post(f"{BASE}/auth/register", json=credentials)
+    response = client.post(f"{BASE}/auth/login", json=credentials)
+    token = response.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+def create_url(client, headers, **kwargs):
+    body = {"long_url": "https://example.com/page", **kwargs}
+    return client.post(f"{BASE}/urls", json=body, headers=headers)
+
+
+def test_create_short_url(client):
+    headers = auth_headers(client)
+    response = create_url(client, headers)
+
+    assert response.status_code == 201
+    body = response.json()
+    assert len(body["short_code"]) == 6
+    assert body["is_custom_alias"] is False
+    assert body["long_url"] == "https://example.com/page"
+
+
+def test_short_url_redirects(client):
+    headers = auth_headers(client)
+    short_code = create_url(client, headers).json()["short_code"]
+
+    response = client.get(f"{BASE}/urls/{short_code}", follow_redirects=False)
+
+    assert response.status_code == 307
+    assert response.headers["location"] == "https://example.com/page"
+
+
+def test_custom_alias_is_used_and_unique(client):
+    headers = auth_headers(client)
+    response = create_url(client, headers, custom_alias="promo1")
+    assert response.status_code == 201
+    assert response.json()["short_code"] == "promo1"
+    assert response.json()["is_custom_alias"] is True
+
+    assert create_url(client, headers, custom_alias="promo1").status_code == 409
+
+
+def test_expired_url_returns_404(client):
+    headers = auth_headers(client)
+    expires_at = (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
+    short_code = create_url(client, headers, expires_at=expires_at).json()["short_code"]
+
+    assert (
+        client.get(f"{BASE}/urls/{short_code}", follow_redirects=False).status_code
+        == 404
+    )
+
+
+def test_list_returns_only_own_urls(client):
+    tony = auth_headers(client, "tony")
+    bob = auth_headers(client, "bobby")
+    create_url(client, tony)
+    create_url(client, bob)
+    create_url(client, tony)
+
+    response = client.get(f"{BASE}/urls", headers=tony)
+
+    assert response.status_code == 200
+    assert len(response.json()) == 2
+
+
+def test_create_requires_auth(client):
+    assert create_url(client, {}).status_code == 401
