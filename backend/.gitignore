@@ -10,3 +10,7 @@ wheels/
 .venv
 .env
 *.db
+
+# Test and tool caches
+.pytest_cache/
+.ruff_cache/
