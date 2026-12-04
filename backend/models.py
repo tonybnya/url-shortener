@@ -13,9 +13,15 @@ from sqlmodel import Field, SQLModel
 
 class User(SQLModel, table=True):
     __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint(
+            "length(trim(username)) BETWEEN 3 AND 20",
+            name="ck_users_username_length",
+        ),
+    )
 
     user_id: UUID = Field(default_factory=uuid4, primary_key=True)
-    username: str = Field(max_length=20, unique=True, index=True)
+    username: str = Field(min_length=3, max_length=20, unique=True, index=True)
     password_hash: str = Field(max_length=255)
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(UTC), nullable=False
