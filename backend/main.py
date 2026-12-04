@@ -21,6 +21,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 prefix: str = "/api/v1"
 app.include_router(auth.router, prefix=prefix)
+app.include_router(urls.router, prefix=prefix)
 
 
 @app.get("/health")

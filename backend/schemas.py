@@ -6,17 +6,10 @@ Author      : @tonybnya
 
 import re
 from datetime import datetime
-from typing import Generic, TypeVar
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, HttpUrl, field_validator
+from pydantic import AwareDatetime, HttpUrl, field_validator
 from sqlmodel import Field, SQLModel
-
-T = TypeVar("T")
-
-
-class APIResponse(BaseModel, Generic[T]):
-    data: T
 
 
 class UserRead(SQLModel):
