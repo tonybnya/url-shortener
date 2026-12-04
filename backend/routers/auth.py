@@ -4,7 +4,6 @@ Description : Authentication routers
 Author      : @tonybnya
 """
 
-from enum import verify
 from typing import Annotated
 
 import jwt
@@ -59,7 +58,7 @@ def register(user_data: UserCreate, session: SessionDep) -> User:
 
 @router.post("/login", response_model=TokenResponse)
 def login(credentials: LoginRequest, session: SessionDep) -> dict:
-    user = session.exec(
+    user = session.scalars(
         select(User).where(User.username == credentials.username)
     ).first()
 
