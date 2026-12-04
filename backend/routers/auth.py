@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import Session, select
+from sqlmodel import select
 
 from database import SessionDep
 from models import User
@@ -39,7 +39,7 @@ class TokenResponse(BaseModel):
 
 
 @router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
-async def register(user_data: UserCreate, session: SessionDep) -> User:
+def register(user_data: UserCreate, session: SessionDep) -> User:
     user = User(
         username=user_data.username, password_hash=hash_password(user_data.password)
     )
@@ -58,7 +58,7 @@ async def register(user_data: UserCreate, session: SessionDep) -> User:
 
 
 @router.post("/login", response_model=TokenResponse)
-async def login(credentials: LoginRequest, session: SessionDep) -> dict:
+def login(credentials: LoginRequest, session: SessionDep) -> dict:
     user = session.exec(
         select(User).where(User.username == credentials.username)
     ).first()
@@ -82,7 +82,7 @@ def get_current_user(
     session: SessionDep,
 ) -> User:
     unauthorized = HTTPException(
-        status_code=HTTP_401_UNAUTHORIZED,
+        status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Invalid or expired access token",
         headers={"WWW-Authenticate": "Bearer"},
     )
@@ -106,5 +106,5 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 @router.get("/me", response_model=UserRead)
-async def read_current_user(user: CurrentUser) -> User:
+def read_current_user(user: CurrentUser) -> User:
     return user
