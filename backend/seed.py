@@ -110,7 +110,9 @@ def main() -> None:
     parser.add_argument(
         "--list", action="store_true", help="list all users and their credentials"
     )
-    parser.add_argument("--show", metavar="USERNAME", help="show one user's credentials")
+    parser.add_argument(
+        "--show", metavar="USERNAME", help="show one user's credentials"
+    )
     args = parser.parse_args()
 
     if args.users is not None or args.urls is not None:
