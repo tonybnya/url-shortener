@@ -10,11 +10,12 @@ import jwt
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
+from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import select
+from sqlmodel import col, select
 
 from database import SessionDep
-from models import User
+from models import Url, User
 from schemas import UserCreate, UserRead
 from security import (
     create_access_token,
@@ -107,3 +108,10 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 @router.get("/me", response_model=UserRead)
 def read_current_user(user: CurrentUser) -> User:
     return user
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_current_user(user: CurrentUser, session: SessionDep) -> None:
+    session.exec(delete(Url).where(col(Url.user_id) == user.user_id))
+    session.delete(user)
+    session.commit()
