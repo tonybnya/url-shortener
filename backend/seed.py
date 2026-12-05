@@ -1,0 +1,130 @@
+"""
+Script Name : seed.py
+Description : Seed the database with fake users and URLs
+Author      : @tonybnya
+"""
+
+import argparse
+import secrets
+
+from faker import Faker
+from sqlmodel import Session, select
+
+from database import create_db_and_tables, engine
+from models import Url, User
+from routers.urls import generate_short_code
+from security import hash_password
+
+SEED_PASSWORD = "password123"
+MAX_USERNAME_LENGTH = 20
+USERNAME_SUFFIX_LENGTH = 4
+
+
+def positive_int(value: str) -> int:
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return number
+
+
+def unique_username(fake: Faker, used: set[str]) -> str:
+    while True:
+        base = fake.user_name()[: MAX_USERNAME_LENGTH - USERNAME_SUFFIX_LENGTH]
+        suffix = secrets.randbelow(10**USERNAME_SUFFIX_LENGTH)
+        candidate = f"{base}{suffix:0{USERNAME_SUFFIX_LENGTH}d}"
+        if candidate not in used:
+            used.add(candidate)
+            return candidate
+
+
+def unique_short_code(used: set[str]) -> str:
+    while True:
+        short_code = generate_short_code()
+        if short_code not in used:
+            used.add(short_code)
+            return short_code
+
+
+def seed(num_users: int, urls_per_user: int) -> None:
+    create_db_and_tables()
+    fake = Faker()
+
+    with Session(engine) as session:
+        usernames = set(session.scalars(select(User.username)).all())
+        short_codes = set(session.scalars(select(Url.short_code)).all())
+
+        users = [
+            User(
+                username=unique_username(fake, usernames),
+                password_hash=hash_password(SEED_PASSWORD),
+            )
+            for _ in range(num_users)
+        ]
+        session.add_all(users)
+        session.flush()
+
+        for user in users:
+            for _ in range(urls_per_user):
+                session.add(
+                    Url(
+                        short_code=unique_short_code(short_codes),
+                        is_custom_alias=False,
+                        long_url=fake.url(schemes=["http", "https"]),
+                        user_id=user.user_id,
+                    )
+                )
+
+        session.commit()
+
+    print(f"Seeded {num_users} users and {num_users * urls_per_user} URLs.")
+
+
+def list_credentials() -> None:
+    with Session(engine) as session:
+        users = session.scalars(select(User).order_by(User.username)).all()
+
+    if not users:
+        print("No users found.")
+        return
+
+    print(f"{'USERNAME':<20} PASSWORD")
+    for user in users:
+        print(f"{user.username:<20} {SEED_PASSWORD}")
+
+
+def show_credentials(username: str) -> None:
+    with Session(engine) as session:
+        user = session.scalars(select(User).where(User.username == username)).first()
+
+    if user is None:
+        raise SystemExit(f"User not found: {username}")
+
+    print(f"username: {user.username}")
+    print(f"password: {SEED_PASSWORD}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Seed the database with fake data.")
+    parser.add_argument("--users", type=positive_int, help="number of users to create")
+    parser.add_argument("--urls", type=positive_int, help="number of URLs per user")
+    parser.add_argument(
+        "--list", action="store_true", help="list all users and their credentials"
+    )
+    parser.add_argument("--show", metavar="USERNAME", help="show one user's credentials")
+    args = parser.parse_args()
+
+    if args.users is not None or args.urls is not None:
+        if args.users is None or args.urls is None:
+            parser.error("--users and --urls must be provided together")
+        seed(args.users, args.urls)
+        list_credentials()
+    elif args.show:
+        show_credentials(args.show)
+    elif args.list:
+        list_credentials()
+    else:
+        parser.error("provide --users and --urls, --list, or --show USERNAME")
+
+
+if __name__ == "__main__":
+    main()
