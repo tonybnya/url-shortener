@@ -18,31 +18,34 @@ from sqlmodel import Session, SQLModel, create_engine
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
-sqlite_file_name: str | None = os.getenv("sqlite_file_name")
-if not sqlite_file_name or not sqlite_file_name.strip():
-    raise RuntimeError("sqlite_file_name is required")
+database_url = os.getenv("DATABASE_URL", "").strip()
+if database_url:
+    engine_url: str | URL = database_url
+else:
+    engine_url = URL.create(
+        drivername="postgresql+psycopg",
+        username=os.environ["DB_USERNAME"],
+        password=os.environ["DB_PASSWORD"],
+        host=os.environ["DB_HOST"],
+        port=int(os.environ["DB_PORT"]),
+        database=os.environ["DB_NAME"],
+    )
 
-base_dir = Path(__file__).resolve().parent
-
-db_path = Path(sqlite_file_name).expanduser()
-if not db_path.is_absolute():
-    db_path = base_dir / db_path
-
-db_path.parent.mkdir(parents=True, exist_ok=True)
-
-sqlite_url = URL.create(drivername="sqlite+pysqlite", database=str(db_path))
+is_sqlite = str(engine_url).startswith("sqlite")
 
 engine: Engine = create_engine(
-    sqlite_url, connect_args={"check_same_thread": False, "timeout": 30}
+    engine_url,
+    connect_args={"check_same_thread": False, "timeout": 30} if is_sqlite else {},
 )
 
+if is_sqlite:
 
-@event.listens_for(engine, "connect")
-def enable_sqlite_pragmas(dbapi_connection, connection_record) -> None:
-    cursor = dbapi_connection.cursor()
-    cursor.execute("PRAGMA journal_mode=WAL")
-    cursor.execute("PRAGMA foreign_keys=ON")
-    cursor.close()
+    @event.listens_for(engine, "connect")
+    def enable_sqlite_pragmas(dbapi_connection, connection_record) -> None:
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
 
 
 def create_db_and_tables() -> None:

@@ -10,7 +10,9 @@ from pathlib import Path
 
 import pytest
 
-os.environ["sqlite_file_name"] = str(Path(tempfile.mkdtemp()) / "test.db")
+os.environ["DATABASE_URL"] = (
+    f"sqlite+pysqlite:///{Path(tempfile.mkdtemp()) / 'test.db'}"
+)
 
 
 @pytest.fixture
