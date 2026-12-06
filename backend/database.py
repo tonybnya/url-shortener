@@ -42,11 +42,14 @@ engine: Engine = create_engine(
     engine_url,
     # prepare_threshold=None disables server-side prepared statements, which
     # break behind Pooled connections (Neon pooler, PgBouncer transaction mode).
+    # pool_pre_ping discards pooled connections closed while idle (Neon scale
+    # to zero) instead of failing the first query with an SSL error.
     connect_args=(
         {"check_same_thread": False, "timeout": 30}
         if is_sqlite
         else {"prepare_threshold": None}
     ),
+    pool_pre_ping=not is_sqlite,
 )
 
 if is_sqlite:
