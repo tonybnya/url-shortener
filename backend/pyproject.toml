@@ -10,6 +10,7 @@ dependencies = [
     "pwdlib[argon2]>=0.4.2",
     "pyjwt>=2.15.1",
     "python-dotenv>=1.2.4",
+    "slowapi>=0.1.10",
     "sqlmodel>=0.0.50",
 ]
 

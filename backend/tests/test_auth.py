@@ -73,6 +73,29 @@ def test_ko_login_rejects_unknown_user(client):
     assert login(client, username="nobody").status_code == 401
 
 
+def test_ko_login_verifies_hash_for_unknown_user(client, monkeypatch):
+    import routers.auth as auth_module
+    from security import DUMMY_PASSWORD_HASH, verify_password
+
+    calls = []
+
+    def counting_verify(password, hashed_password):
+        calls.append(hashed_password)
+        return verify_password(password, hashed_password)
+
+    monkeypatch.setattr(auth_module, "verify_password", counting_verify)
+
+    assert login(client, username="nobody").status_code == 401
+    assert calls == [DUMMY_PASSWORD_HASH]
+
+
+def test_ko_login_is_rate_limited(client):
+    for _ in range(5):
+        assert login(client, username="nobody").status_code == 401
+
+    assert login(client, username="nobody").status_code == 429
+
+
 def test_ko_me_requires_valid_token(client):
     assert client.get(f"{BASE}/me").status_code == 401
     response = client.get(f"{BASE}/me", headers={"Authorization": "Bearer not-a-token"})

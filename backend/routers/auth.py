@@ -7,9 +7,11 @@ Author      : @tonybnya
 from typing import Annotated
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import col, select
@@ -18,6 +20,7 @@ from database import SessionDep
 from models import Url, User
 from schemas import UserCreate, UserRead
 from security import (
+    DUMMY_PASSWORD_HASH,
     create_access_token,
     decode_access_token,
     hash_password,
@@ -26,6 +29,9 @@ from security import (
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 bearer_scheme = HTTPBearer(auto_error=False)
+# Per-IP limit on login attempts. Swap for a reverse-proxy limit in production
+# if this app sits behind one; in-memory storage here is per-process.
+limiter = Limiter(key_func=get_remote_address)
 
 
 class LoginRequest(UserCreate):
@@ -58,12 +64,19 @@ def register(user_data: UserCreate, session: SessionDep) -> User:
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(credentials: LoginRequest, session: SessionDep) -> dict:
+@limiter.limit("5/minute")
+def login(
+    request: Request, credentials: LoginRequest, session: SessionDep
+) -> dict:
     user = session.scalars(
         select(User).where(User.username == credentials.username)
     ).first()
 
-    if user is None or not verify_password(credentials.password, user.password_hash):
+    # Always verify one Argon2 hash, against the dummy when the user is
+    # missing, so unknown-user and wrong-password logins take the same time.
+    password_hash = user.password_hash if user is not None else DUMMY_PASSWORD_HASH
+    password_ok = verify_password(credentials.password, password_hash)
+    if user is None or not password_ok:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",

@@ -22,9 +22,11 @@ def client():
 
     from database import create_db_and_tables, engine
     from main import app
+    from routers.auth import limiter
 
     SQLModel.metadata.drop_all(engine)
     create_db_and_tables()
+    limiter.reset()
 
     with TestClient(app) as test_client:
         yield test_client

@@ -5,6 +5,7 @@ Author      : @tonybnya
 """
 
 import os
+import secrets
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID
@@ -40,6 +41,11 @@ def hash_password(password: str) -> str:
 
 def verify_password(password: str, hashed_password: str) -> bool:
     return password_hash.verify(password, hashed_password)
+
+
+# Verified against when the username does not exist, so login timing does not
+# reveal which usernames are registered. Random plaintext: can never match.
+DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(32))
 
 
 def create_access_token(user_id: UUID) -> str:
