@@ -16,11 +16,8 @@ from database import create_db_and_tables
 from routers import auth, urls
 from routers.auth import limiter
 
-DEFAULT_CORS_ORIGINS = "http://localhost:5173,http://localhost:3000"
 cors_origins = [
-    origin.strip()
-    for origin in os.getenv("CORS_ORIGINS", DEFAULT_CORS_ORIGINS).split(",")
-    if origin.strip()
+    origin.strip() for origin in os.getenv("CORS_ORIGINS").split(",") if origin.strip()
 ]
 
 
@@ -34,9 +31,7 @@ app = FastAPI(lifespan=lifespan)
 app.state.limiter = limiter
 
 
-async def rate_limit_exceeded_handler(
-    request: Request, exc: Exception
-) -> JSONResponse:
+async def rate_limit_exceeded_handler(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(
         status_code=status.HTTP_429_TOO_MANY_REQUESTS,
         content={"detail": "Too many login attempts, try again later"},
