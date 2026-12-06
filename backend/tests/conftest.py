@@ -13,6 +13,8 @@ import pytest
 os.environ["DATABASE_URL"] = (
     f"sqlite+pysqlite:///{Path(tempfile.mkdtemp()) / 'test.db'}"
 )
+# Empty REDIS_URL keeps tests on the in-memory limiter (no network, no prod keys).
+os.environ["REDIS_URL"] = ""
 
 
 @pytest.fixture

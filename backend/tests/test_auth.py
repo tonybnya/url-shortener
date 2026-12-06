@@ -96,6 +96,14 @@ def test_ko_login_is_rate_limited(client):
     assert login(client, username="nobody").status_code == 429
 
 
+def test_ok_limiter_falls_back_to_memory_when_redis_unreachable():
+    from routers.auth import build_limiter
+
+    limiter = build_limiter("redis://127.0.0.1:6399/0")
+
+    assert type(limiter._storage).__name__ == "MemoryStorage"
+
+
 def test_ko_me_requires_valid_token(client):
     assert client.get(f"{BASE}/me").status_code == 401
     response = client.get(f"{BASE}/me", headers={"Authorization": "Bearer not-a-token"})

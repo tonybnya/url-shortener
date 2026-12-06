@@ -4,9 +4,12 @@ Description : Authentication routers
 Author      : @tonybnya
 """
 
+import os
+import sys
 from typing import Annotated
 
 import jwt
+import redis
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
@@ -29,9 +32,30 @@ from security import (
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 bearer_scheme = HTTPBearer(auto_error=False)
-# Per-IP limit on login attempts. Swap for a reverse-proxy limit in production
-# if this app sits behind one; in-memory storage here is per-process.
-limiter = Limiter(key_func=get_remote_address)
+
+
+def build_limiter(redis_url: str | None = None) -> Limiter:
+    # Shared Redis storage when REDIS_URL is set, so limits survive restarts
+    # and apply across workers. Falls back to per-process in-memory storage
+    # when REDIS_URL is unset or Redis cannot be reached.
+    url = (redis_url if redis_url is not None else os.getenv("REDIS_URL", "")).strip()
+    if url:
+        try:
+            redis.Redis.from_url(
+                url, socket_connect_timeout=2, socket_timeout=2
+            ).ping()
+            return Limiter(key_func=get_remote_address, storage_uri=url)
+        except redis.RedisError as exc:
+            print(
+                "Warning: Redis unreachable "
+                f"({exc.__class__.__name__}), using in-memory rate limiting",
+                file=sys.stderr,
+            )
+    return Limiter(key_func=get_remote_address)
+
+
+# Per-IP limit on login attempts (5/minute, see the login route below).
+limiter = build_limiter()
 
 
 class LoginRequest(UserCreate):
