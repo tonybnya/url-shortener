@@ -42,7 +42,7 @@ def build_limiter(redis_url: str | None = None) -> Limiter:
     if url:
         try:
             redis.Redis.from_url(
-                url, socket_connect_timeout=2, socket_timeout=2
+                url, socket_connect_timeout=5, socket_timeout=5
             ).ping()
             return Limiter(key_func=get_remote_address, storage_uri=url)
         except redis.RedisError as exc:

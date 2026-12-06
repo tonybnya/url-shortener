@@ -22,6 +22,16 @@ def create_url(client, headers, **kwargs):
     return client.post(f"{BASE}/urls", json=body, headers=headers)
 
 
+def fake_cache(monkeypatch):
+    store = {}
+    monkeypatch.setattr("routers.urls.get_cached", lambda key: store.get(key))
+    monkeypatch.setattr(
+        "routers.urls.set_cached",
+        lambda key, value, ttl=None: store.__setitem__(key, value),
+    )
+    return store
+
+
 def test_create_short_url(client):
     headers = auth_headers(client)
     response = create_url(client, headers)
@@ -67,14 +77,42 @@ def test_expired_url_returns_404(client):
 def test_list_returns_only_own_urls(client):
     tony = auth_headers(client, "tony")
     bob = auth_headers(client, "bobby")
-    create_url(client, tony)
-    create_url(client, bob)
-    create_url(client, tony)
+    create_url(client, tony, long_url="https://example.com/tony-1")
+    create_url(client, bob, long_url="https://example.com/bob-1")
+    create_url(client, tony, long_url="https://example.com/tony-2")
 
     response = client.get(f"{BASE}/urls", headers=tony)
 
     assert response.status_code == 200
     assert len(response.json()) == 2
+
+
+def test_create_same_long_url_twice_returns_same_short_code(client, monkeypatch):
+    store = fake_cache(monkeypatch)
+    headers = auth_headers(client)
+
+    first = create_url(client, headers)
+    second = create_url(client, headers)
+
+    assert first.status_code == 201
+    assert second.status_code == 201
+    assert second.json()["short_code"] == first.json()["short_code"]
+    assert len(store) == 1
+
+    listed = client.get(f"{BASE}/urls", headers=headers)
+    assert len(listed.json()) == 1
+
+
+def test_create_same_long_url_for_different_users_gets_own_codes(client):
+    tony = auth_headers(client, "tony")
+    bob = auth_headers(client, "bobby")
+
+    tony_code = create_url(client, tony).json()["short_code"]
+    bob_code = create_url(client, bob).json()["short_code"]
+
+    assert tony_code != bob_code
+    assert len(client.get(f"{BASE}/urls", headers=tony).json()) == 1
+    assert len(client.get(f"{BASE}/urls", headers=bob).json()) == 1
 
 
 def test_create_requires_auth(client):
