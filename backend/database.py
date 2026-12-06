@@ -13,14 +13,19 @@ from dotenv import load_dotenv
 from fastapi import Depends
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
-from sqlalchemy.engine.url import URL
+from sqlalchemy.engine.url import URL, make_url
 from sqlmodel import Session, SQLModel, create_engine
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
 database_url = os.getenv("DATABASE_URL", "").strip()
 if database_url:
-    engine_url: str | URL = database_url
+    parsed_url = make_url(database_url)
+    # Providers like Neon hand out postgresql://...; pin the psycopg dialect
+    # explicitly instead of relying on SQLAlchemy's psycopg2 default.
+    if parsed_url.drivername in {"postgresql", "postgres"}:
+        parsed_url = parsed_url.set(drivername="postgresql+psycopg")
+    engine_url: str | URL = parsed_url
 else:
     engine_url = URL.create(
         drivername="postgresql+psycopg",
@@ -35,7 +40,13 @@ is_sqlite = str(engine_url).startswith("sqlite")
 
 engine: Engine = create_engine(
     engine_url,
-    connect_args={"check_same_thread": False, "timeout": 30} if is_sqlite else {},
+    # prepare_threshold=None disables server-side prepared statements, which
+    # break behind Pooled connections (Neon pooler, PgBouncer transaction mode).
+    connect_args=(
+        {"check_same_thread": False, "timeout": 30}
+        if is_sqlite
+        else {"prepare_threshold": None}
+    ),
 )
 
 if is_sqlite:
