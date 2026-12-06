@@ -17,7 +17,11 @@ from routers import auth, urls
 from routers.auth import limiter
 
 cors_origins = [
-    origin.strip() for origin in os.getenv("CORS_ORIGINS").split(",") if origin.strip()
+    origin.strip()
+    for origin in os.getenv(
+        "CORS_ORIGINS", "http://localhost:5173,http://localhost:3000"
+    ).split(",")
+    if origin.strip()
 ]
 
 
