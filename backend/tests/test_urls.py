@@ -43,6 +43,40 @@ def test_create_short_url(client):
     assert body["long_url"] == "https://example.com/page"
 
 
+def test_create_short_url_with_title(client):
+    headers = auth_headers(client)
+    response = create_url(client, headers, title="  My Page  ")
+
+    assert response.status_code == 201
+    assert response.json()["title"] == "My Page"
+
+    listed = client.get(f"{BASE}/urls", headers=headers)
+    assert listed.json()[0]["title"] == "My Page"
+
+
+def test_create_short_url_title_defaults_to_None(client):
+    headers = auth_headers(client)
+    response = create_url(client, headers)
+
+    assert response.status_code == 201
+    assert response.json()["title"] is None
+
+
+def test_create_short_url_blank_title_becomes_None(client):
+    headers = auth_headers(client)
+    response = create_url(client, headers, title="   ")
+
+    assert response.status_code == 201
+    assert response.json()["title"] is None
+
+
+def test_create_short_url_rejects_title_over_100_chars(client):
+    headers = auth_headers(client)
+    response = create_url(client, headers, title="x" * 101)
+
+    assert response.status_code == 422
+
+
 def test_short_url_redirects(client):
     headers = auth_headers(client)
     short_code = create_url(client, headers).json()["short_code"]

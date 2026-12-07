@@ -35,11 +35,16 @@ class Url(SQLModel, table=True):
     __tablename__ = "urls"
     __table_args__ = (
         CheckConstraint("length(short_code) = 6", name="ck_urls_short_code_length"),
+        CheckConstraint(
+            "title IS NULL OR length(trim(title)) BETWEEN 1 AND 100",
+            name="ck_urls_title_length",
+        ),
     )
 
     short_code: str = Field(primary_key=True, min_length=6, max_length=6)
     is_custom_alias: bool = Field(default=False, nullable=False)
     long_url: str = Field(max_length=2048, nullable=False)
+    title: str | None = Field(default=None, max_length=100, nullable=True)
     user_id: UUID = Field(
         foreign_key="users.user_id", ondelete="CASCADE", index=True, nullable=False
     )

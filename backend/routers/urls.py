@@ -86,6 +86,7 @@ def create_url(url_data: UrlCreate, user: CurrentUser, session: SessionDep) -> U
             short_code=custom_alias or generate_short_code(),
             is_custom_alias=custom_alias is not None,
             long_url=long_url,
+            title=url_data.title,
             user_id=user.user_id,
             expires_at=url_data.expires_at,
         )

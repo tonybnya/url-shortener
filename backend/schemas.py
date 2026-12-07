@@ -48,8 +48,17 @@ class UserUpdate(SQLModel):
 
 class UrlCreate(SQLModel):
     long_url: HttpUrl = Field(max_length=2048)
+    title: str | None = Field(default=None, max_length=100)
     custom_alias: str | None = Field(default=None, min_length=6, max_length=6)
     expires_at: AwareDatetime | None = None
+
+    @field_validator("title")
+    @classmethod
+    def title_not_blank(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
 
     @field_validator("custom_alias")
     @classmethod
@@ -63,6 +72,7 @@ class UrlRead(SQLModel):
     short_code: str
     is_custom_alias: bool
     long_url: str
+    title: str | None
     user_id: UUID
     expires_at: datetime | None
     created_at: datetime
