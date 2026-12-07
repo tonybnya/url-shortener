@@ -21,15 +21,15 @@ const LandingPage = () => {
       <section className="grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
         <div>
           <h1 className="mt-6 font-display text-[clamp(2.25rem,9vw,4rem)] uppercase leading-none">
-            Long links
+            Long urls
             <span className="inline-block bg-black px-3 text-white">in.</span>
             <br />
-            Short links
+            Short urls
             <br />
             <span className="inline-block bg-black px-3 text-white">out.</span>
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed">
-            Shortli turns long, ugly URLs into short links you can actually
+            Shortli turns long, ugly URLs into short ones you can actually
             share. Add a title, claim a custom alias, or set an expiry date.
             That is the whole product.
           </p>
@@ -125,11 +125,11 @@ const LandingPage = () => {
         <div>
           <SectionHeading
             kicker="02 - Features"
-            title="Built for links that travel."
+            title="Built for urls that travel."
           />
           <p className="mt-6 max-w-md leading-relaxed">
             No ads between the click and the destination. No tracking pages.
-            Just a short link that keeps working until you decide otherwise.
+            Just a short url that keeps working until you decide otherwise.
           </p>
           <Link to="/auth" className={`${secondaryButtonClass} mt-8`}>
             Create an account
