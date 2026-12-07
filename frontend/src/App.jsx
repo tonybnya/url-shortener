@@ -6,6 +6,7 @@ import Dashboard from "./pages/Dashboard";
 import Auth from "./pages/Auth";
 import Url from "./pages/Url";
 import RedirectLink from "./pages/RedirectLink";
+import NotFoundPage from "./pages/NotFoundPage";
 
 const router = createBrowserRouter([
   {
@@ -30,6 +31,10 @@ const router = createBrowserRouter([
       {
         path: "/:id",
         element: <RedirectLink />,
+      },
+      {
+        path: "*",
+        element: <NotFoundPage />,
       },
     ],
   },
