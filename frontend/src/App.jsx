@@ -7,6 +7,7 @@ import Auth from "./pages/Auth";
 import Url from "./pages/Url";
 import RedirectLink from "./pages/RedirectLink";
 import NotFoundPage from "./pages/NotFoundPage";
+import { ProtectedRoute } from "./components/ProtectedRoute";
 
 const router = createBrowserRouter([
   {
@@ -17,16 +18,21 @@ const router = createBrowserRouter([
         element: <LandingPage />,
       },
       {
-        path: "/dashboard",
-        element: <Dashboard />,
+        element: <ProtectedRoute />,
+        children: [
+          {
+            path: "/dashboard",
+            element: <Dashboard />,
+          },
+          {
+            path: "/url/:id",
+            element: <Url />,
+          },
+        ],
       },
       {
         path: "/auth",
         element: <Auth />,
-      },
-      {
-        path: "/url/:id",
-        element: <Url />,
       },
       {
         path: "/:id",
