@@ -1,6 +1,17 @@
-import { Link, NavLink } from "react-router-dom";
+import { Link01Icon, Logout01Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 
 import logoUrl from "../assets/logo.svg";
+import { Avatar, AvatarFallback, AvatarImage } from "../components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../components/ui/dropdown-menu";
 
 const navLinkClass = ({ isActive }) =>
   [
@@ -9,6 +20,10 @@ const navLinkClass = ({ isActive }) =>
   ].join(" ");
 
 export function Header() {
+  const navigate = useNavigate();
+  // Temporary stand-in until real auth state lands.
+  const user = true;
+
   return (
     <header
       id="top"
@@ -45,12 +60,65 @@ export function Header() {
               Dashboard
             </NavLink>
           </nav>
-          <Link
-            to="/auth"
-            className="border-[3px] border-black bg-black px-3 py-2 text-xs font-semibold uppercase tracking-[0.15em] text-white hover:bg-white hover:text-black active:border-[5px] focus-visible:outline-2 focus-visible:outline-[#0000FF] sm:px-4 sm:text-sm"
-          >
-            Log in
-          </Link>
+          {!user ? (
+            <Link
+              to="/auth"
+              className="border-[3px] border-black bg-black px-3 py-2 text-xs font-semibold uppercase tracking-[0.15em] text-white hover:bg-white hover:text-black active:border-[5px] focus-visible:outline-2 focus-visible:outline-[#0000FF] sm:px-4 sm:text-sm"
+            >
+              Log in
+            </Link>
+          ) : (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label="Account menu"
+                className="inline-flex cursor-pointer overflow-hidden focus-visible:outline-2 focus-visible:outline-[#0000FF]"
+              >
+                <Avatar className="size-10 rounded-none after:rounded-none after:border-transparent">
+                  <AvatarImage
+                    src={user?.user_metadata?.profile_pic}
+                    className="rounded-none"
+                  />
+                  <AvatarFallback className="rounded-none bg-black font-display text-sm text-white">
+                    PA
+                  </AvatarFallback>
+                </Avatar>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                sideOffset={8}
+                className="w-56 rounded-none border-[3px] border-black bg-white p-0 text-black shadow-none ring-0"
+              >
+                <DropdownMenuLabel className="px-3 py-2 font-display text-sm uppercase text-black">
+                  {user?.user_metadata?.name ?? "Account"}
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator className="h-[3px] bg-black" />
+                <DropdownMenuItem
+                  render={<Link to="/dashboard" />}
+                  className="cursor-pointer rounded-none px-3 py-2 text-sm font-semibold uppercase tracking-[0.15em] hover:bg-black hover:text-white focus:bg-black focus:text-white"
+                >
+                  <HugeiconsIcon
+                    icon={Link01Icon}
+                    size={16}
+                    strokeWidth={2}
+                    className="mr-2"
+                  />
+                  My Links
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => navigate("/auth")}
+                  className="cursor-pointer rounded-none px-3 py-2 text-sm font-semibold uppercase tracking-[0.15em] text-[#FF0000] hover:bg-[#FF0000] hover:text-white focus:bg-[#FF0000] focus:text-white"
+                >
+                  <HugeiconsIcon
+                    icon={Logout01Icon}
+                    size={16}
+                    strokeWidth={2}
+                    className="mr-2"
+                  />
+                  <span>Logout</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </div>
     </header>
