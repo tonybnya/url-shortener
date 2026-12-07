@@ -26,6 +26,19 @@ def test_seed_creates_users_and_urls(client):
     assert all(len(url.short_code) == 6 for url in urls)
 
 
+def test_seed_creates_urls_with_titles(client):
+    from seed import seed
+
+    seed(num_users=2, urls_per_user=3)
+
+    with Session(engine) as session:
+        urls = session.scalars(select(Url)).all()
+
+    assert len(urls) == 6
+    assert all(url.title and url.title == url.title.strip() for url in urls)
+    assert all(len(url.title) <= 100 for url in urls)
+
+
 def test_seed_can_run_twice(client):
     from seed import seed
 

@@ -70,6 +70,7 @@ def seed(num_users: int, urls_per_user: int) -> None:
                         short_code=unique_short_code(short_codes),
                         is_custom_alias=False,
                         long_url=fake.url(schemes=["http", "https"]),
+                        title=fake.catch_phrase(),
                         user_id=user.user_id,
                     )
                 )
