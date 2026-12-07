@@ -1,3 +1,5 @@
+import { Tick02Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -13,6 +15,7 @@ const Auth = () => {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -21,6 +24,10 @@ const Auth = () => {
     setError(null);
     if (mode === "signup" && password !== confirmPassword) {
       setError("Passwords do not match.");
+      return;
+    }
+    if (mode === "signup" && !agreedToTerms) {
+      setError("Please agree to the terms and conditions.");
       return;
     }
     setSubmitting(true);
@@ -56,6 +63,7 @@ const Auth = () => {
           onClick={() => {
             setMode("login");
             setConfirmPassword("");
+            setAgreedToTerms(false);
             setError(null);
           }}
           aria-pressed={mode === "login"}
@@ -72,6 +80,7 @@ const Auth = () => {
           onClick={() => {
             setMode("signup");
             setConfirmPassword("");
+            setAgreedToTerms(false);
             setError(null);
           }}
           aria-pressed={mode === "signup"}
@@ -165,6 +174,40 @@ const Auth = () => {
               onChange={(event) => setConfirmPassword(event.target.value)}
               className={inputClass}
             />
+          </div>
+        )}
+
+        {mode === "signup" && (
+          <div className="mt-6">
+            <label
+              htmlFor="agreeTerms"
+              className="flex cursor-pointer items-start gap-3"
+            >
+              <span className="relative inline-flex shrink-0">
+                <input
+                  id="agreeTerms"
+                  name="agreeTerms"
+                  type="checkbox"
+                  required
+                  disabled={submitting}
+                  checked={agreedToTerms}
+                  onChange={(event) => setAgreedToTerms(event.target.checked)}
+                  className="size-5 cursor-pointer appearance-none border-[3px] border-black bg-white checked:bg-black focus:border-[5px] focus:outline-none disabled:cursor-not-allowed"
+                />
+                {agreedToTerms && (
+                  <HugeiconsIcon
+                    icon={Tick02Icon}
+                    size={14}
+                    strokeWidth={3}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 m-auto text-white"
+                  />
+                )}
+              </span>
+              <span className="text-sm leading-relaxed">
+                I agree to the terms and conditions.
+              </span>
+            </label>
           </div>
         )}
 
