@@ -1,4 +1,4 @@
-import { Link01Icon, Logout01Icon } from "@hugeicons/core-free-icons";
+import { Link01Icon, Logout01Icon, UserIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
@@ -53,10 +53,6 @@ export function Header() {
       cancelled = true;
     };
   }, [location.pathname]);
-
-  const initials = user?.username
-    ? user.username.slice(0, 2).toUpperCase()
-    : "?";
 
   const handleLogout = () => {
     clearAccessToken();
@@ -126,8 +122,13 @@ export function Header() {
                     src={user.profile_pic}
                     className="rounded-none"
                   />
-                  <AvatarFallback className="rounded-none bg-black font-display text-sm text-white">
-                    {initials}
+                  <AvatarFallback className="rounded-none bg-black text-white">
+                    <HugeiconsIcon
+                      icon={UserIcon}
+                      size={20}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
                   </AvatarFallback>
                 </Avatar>
               </DropdownMenuTrigger>

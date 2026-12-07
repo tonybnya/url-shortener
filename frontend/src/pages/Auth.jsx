@@ -1,4 +1,4 @@
-import { Tick02Icon } from "@hugeicons/core-free-icons";
+import { Tick02Icon, ViewIcon, ViewOffIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -15,6 +15,8 @@ const Auth = () => {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -64,6 +66,8 @@ const Auth = () => {
             setMode("login");
             setConfirmPassword("");
             setAgreedToTerms(false);
+            setShowPassword(false);
+            setShowConfirmPassword(false);
             setError(null);
           }}
           aria-pressed={mode === "login"}
@@ -81,6 +85,8 @@ const Auth = () => {
             setMode("signup");
             setConfirmPassword("");
             setAgreedToTerms(false);
+            setShowPassword(false);
+            setShowConfirmPassword(false);
             setError(null);
           }}
           aria-pressed={mode === "signup"}
@@ -135,18 +141,35 @@ const Auth = () => {
           >
             Password
           </label>
-          <input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete={mode === "signup" ? "new-password" : "current-password"}
-            required
-            minLength={8}
-            maxLength={128}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            className={inputClass}
-          />
+          <div className="relative">
+            <input
+              id="password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete={mode === "signup" ? "new-password" : "current-password"}
+              required
+              minLength={8}
+              maxLength={128}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              className={`${inputClass} pr-12`}
+            />
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => setShowPassword((visible) => !visible)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              className={`absolute inset-y-0 right-0 flex w-11 items-center justify-center text-black hover:text-[#0000FF] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0000FF] disabled:cursor-not-allowed ${focusClass}`}
+            >
+              <HugeiconsIcon
+                icon={showPassword ? ViewOffIcon : ViewIcon}
+                size={20}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
           {mode === "signup" && (
             <p className="mt-2 font-mono text-xs">
               8 to 128 characters. Username: 3 to 20 characters.
@@ -162,18 +185,37 @@ const Auth = () => {
             >
               Confirm password
             </label>
-            <input
-              id="confirmPassword"
-              name="confirmPassword"
-              type="password"
-              autoComplete="new-password"
-              required
-              minLength={8}
-              maxLength={128}
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
-              className={inputClass}
-            />
+            <div className="relative">
+              <input
+                id="confirmPassword"
+                name="confirmPassword"
+                type={showConfirmPassword ? "text" : "password"}
+                autoComplete="new-password"
+                required
+                minLength={8}
+                maxLength={128}
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+                className={`${inputClass} pr-12`}
+              />
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setShowConfirmPassword((visible) => !visible)}
+                aria-label={
+                  showConfirmPassword ? "Hide password" : "Show password"
+                }
+                aria-pressed={showConfirmPassword}
+                className={`absolute inset-y-0 right-0 flex w-11 items-center justify-center text-black hover:text-[#0000FF] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0000FF] disabled:cursor-not-allowed ${focusClass}`}
+              >
+                <HugeiconsIcon
+                  icon={showConfirmPassword ? ViewOffIcon : ViewIcon}
+                  size={20}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
           </div>
         )}
 
