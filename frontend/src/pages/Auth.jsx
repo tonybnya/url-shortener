@@ -12,12 +12,17 @@ const Auth = () => {
   const [mode, setMode] = useState("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError(null);
+    if (mode === "signup" && password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
     setSubmitting(true);
     try {
       if (mode === "signup") {
@@ -50,6 +55,7 @@ const Auth = () => {
           type="button"
           onClick={() => {
             setMode("login");
+            setConfirmPassword("");
             setError(null);
           }}
           aria-pressed={mode === "login"}
@@ -65,6 +71,7 @@ const Auth = () => {
           type="button"
           onClick={() => {
             setMode("signup");
+            setConfirmPassword("");
             setError(null);
           }}
           aria-pressed={mode === "signup"}
@@ -137,6 +144,29 @@ const Auth = () => {
             </p>
           )}
         </div>
+
+        {mode === "signup" && (
+          <div className="mt-6">
+            <label
+              htmlFor="confirmPassword"
+              className="font-display text-sm uppercase leading-none"
+            >
+              Confirm password
+            </label>
+            <input
+              id="confirmPassword"
+              name="confirmPassword"
+              type="password"
+              autoComplete="new-password"
+              required
+              minLength={8}
+              maxLength={128}
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              className={inputClass}
+            />
+          </div>
+        )}
 
         <button
           type="submit"
