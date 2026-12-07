@@ -1,7 +1,42 @@
+import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import "./App.css";
+import AppLayout from "./layouts/app-layout";
+import LandingPage from "./pages/LandingPage";
+import Dashboard from "./pages/Dashboard";
+import Auth from "./pages/Auth";
+import Url from "./pages/Url";
+import RedirectLink from "./pages/RedirectLink";
+
+const router = createBrowserRouter([
+  {
+    element: <AppLayout />,
+    children: [
+      {
+        path: "/",
+        element: <LandingPage />,
+      },
+      {
+        path: "/dashboard",
+        element: <Dashboard />,
+      },
+      {
+        path: "/auth",
+        element: <Auth />,
+      },
+      {
+        path: "/url/:id",
+        element: <Url />,
+      },
+      {
+        path: "/:id",
+        element: <RedirectLink />,
+      },
+    ],
+  },
+]);
 
 function App() {
-  return <div className="text-4xl">URL Shortener</div>;
+  return <RouterProvider router={router} />;
 }
 
 export default App;
