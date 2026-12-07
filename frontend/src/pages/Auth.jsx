@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { login, saveAccessToken } from "../lib/api";
-import { primaryButtonClass } from "../lib/classes";
+import { login, register, saveAccessToken } from "../lib/api";
+import { focusClass, primaryButtonClass } from "../lib/classes";
 
 const inputClass =
   "mt-1 w-full border-[3px] border-black bg-[#F0F0F0] px-3 py-2.5 font-mono text-[15px] text-black outline-none hover:bg-[#E8E8E8] focus:border-[5px] focus:bg-white";
 
 const Auth = () => {
   const navigate = useNavigate();
+  const [mode, setMode] = useState("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(null);
@@ -19,11 +20,19 @@ const Auth = () => {
     setError(null);
     setSubmitting(true);
     try {
+      if (mode === "signup") {
+        await register({ username, password });
+      }
       const data = await login({ username, password });
       saveAccessToken(data.access_token);
       navigate("/dashboard", { replace: true });
     } catch (err) {
-      setError(err.message);
+      if (mode === "signup" && err.message === "Incorrect username or password") {
+        setMode("login");
+        setError("Account created. Please log in.");
+      } else {
+        setError(err.message);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -33,12 +42,45 @@ const Auth = () => {
     <section className="mx-auto max-w-md py-16">
       <p className="font-mono text-sm uppercase tracking-[0.2em]">Account</p>
       <h1 className="mt-3 font-display text-5xl uppercase leading-[1.05]">
-        Log in.
+        {mode === "login" ? "Log in." : "Sign up."}
       </h1>
+
+      <div className="mt-8 grid grid-cols-2 border-[3px] border-black">
+        <button
+          type="button"
+          onClick={() => {
+            setMode("login");
+            setError(null);
+          }}
+          aria-pressed={mode === "login"}
+          className={`px-4 py-3 text-sm font-semibold uppercase tracking-[0.15em] ${focusClass} ${
+            mode === "login"
+              ? "bg-black text-white"
+              : "bg-white text-black hover:bg-black hover:text-white"
+          }`}
+        >
+          Log in
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setMode("signup");
+            setError(null);
+          }}
+          aria-pressed={mode === "signup"}
+          className={`border-l-[3px] border-black px-4 py-3 text-sm font-semibold uppercase tracking-[0.15em] ${focusClass} ${
+            mode === "signup"
+              ? "bg-black text-white"
+              : "bg-white text-black hover:bg-black hover:text-white"
+          }`}
+        >
+          Sign up
+        </button>
+      </div>
 
       <form
         onSubmit={handleSubmit}
-        className="mt-10 border-[3px] border-black bg-white p-6"
+        className="mt-6 border-[3px] border-black bg-white p-6"
       >
         {error && (
           <p
@@ -81,7 +123,7 @@ const Auth = () => {
             id="password"
             name="password"
             type="password"
-            autoComplete="current-password"
+            autoComplete={mode === "signup" ? "new-password" : "current-password"}
             required
             minLength={8}
             maxLength={128}
@@ -89,6 +131,11 @@ const Auth = () => {
             onChange={(event) => setPassword(event.target.value)}
             className={inputClass}
           />
+          {mode === "signup" && (
+            <p className="mt-2 font-mono text-xs">
+              8 to 128 characters. Username: 3 to 20 characters.
+            </p>
+          )}
         </div>
 
         <button
@@ -96,7 +143,13 @@ const Auth = () => {
           disabled={submitting}
           className={`${primaryButtonClass} mt-8 w-full disabled:cursor-not-allowed disabled:border-[#CCCCCC] disabled:bg-[#F5F5F5] disabled:text-black`}
         >
-          {submitting ? "Checking..." : "Log in"}
+          {submitting
+            ? mode === "signup"
+              ? "Creating account..."
+              : "Checking..."
+            : mode === "signup"
+              ? "Create account"
+              : "Log in"}
         </button>
       </form>
     </section>

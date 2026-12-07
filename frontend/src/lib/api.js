@@ -33,3 +33,24 @@ export async function login({ username, password }) {
   }
   return data;
 }
+
+export async function register({ username, password }) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/api/v1/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: username.trim(), password }),
+    });
+  } catch {
+    throw new Error("Could not reach the server. Is the backend running?");
+  }
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail =
+      typeof data?.detail === "string" ? data.detail : null;
+    throw new Error(detail ?? `Signup failed (${response.status})`);
+  }
+  return data;
+}
