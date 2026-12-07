@@ -7,6 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "../components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -88,9 +89,11 @@ export function Header() {
                 sideOffset={8}
                 className="w-56 rounded-none border-[3px] border-black bg-white p-0 text-black shadow-none ring-0"
               >
-                <DropdownMenuLabel className="px-3 py-2 font-display text-sm uppercase text-black">
-                  {user?.user_metadata?.name ?? "Account"}
-                </DropdownMenuLabel>
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="px-3 py-2 font-display text-sm uppercase text-black">
+                    {user?.user_metadata?.name ?? "Account"}
+                  </DropdownMenuLabel>
+                </DropdownMenuGroup>
                 <DropdownMenuSeparator className="h-[3px] bg-black" />
                 <DropdownMenuItem
                   render={<Link to="/dashboard" />}
