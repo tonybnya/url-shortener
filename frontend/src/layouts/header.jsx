@@ -1,6 +1,13 @@
 import { Link01Icon, Logout01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+
+import {
+  clearAccessToken,
+  getAccessToken,
+  getCurrentUser,
+} from "../lib/api";
 
 import logoUrl from "../assets/logo.svg";
 import { Avatar, AvatarFallback, AvatarImage } from "../components/ui/avatar";
@@ -22,8 +29,40 @@ const navLinkClass = ({ isActive }) =>
 
 export function Header() {
   const navigate = useNavigate();
-  // Temporary stand-in until real auth state lands.
-  const user = true;
+  const location = useLocation();
+  const [user, setUser] = useState(null);
+  const [authPending, setAuthPending] = useState(() => !!getAccessToken());
+
+  useEffect(() => {
+    if (!getAccessToken()) {
+      return;
+    }
+    let cancelled = false;
+    getCurrentUser()
+      .then((me) => {
+        if (!cancelled) {
+          setUser(me);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setAuthPending(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [location.pathname]);
+
+  const initials = user?.username
+    ? user.username.slice(0, 2).toUpperCase()
+    : "?";
+
+  const handleLogout = () => {
+    clearAccessToken();
+    setUser(null);
+    navigate("/auth");
+  };
 
   return (
     <header
@@ -61,7 +100,12 @@ export function Header() {
               Dashboard
             </NavLink>
           </nav>
-          {!user ? (
+          {authPending ? (
+            <span
+              aria-hidden="true"
+              className="size-10 animate-pulse border-[3px] border-black bg-[#F0F0F0]"
+            />
+          ) : !user ? (
             <Link
               to="/auth"
               className="border-[3px] border-black bg-black px-3 py-2 text-xs font-semibold uppercase tracking-[0.15em] text-white hover:bg-white hover:text-black active:border-[5px] focus-visible:outline-2 focus-visible:outline-[#0000FF] sm:px-4 sm:text-sm"
@@ -72,15 +116,18 @@ export function Header() {
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label="Account menu"
-                className="inline-flex cursor-pointer overflow-hidden focus-visible:outline-2 focus-visible:outline-[#0000FF]"
+                className="inline-flex cursor-pointer items-center gap-3 overflow-hidden focus-visible:outline-2 focus-visible:outline-[#0000FF]"
               >
+                <span className="hidden max-w-32 truncate text-sm font-semibold uppercase tracking-wide sm:inline">
+                  {user.username}
+                </span>
                 <Avatar className="size-10 rounded-none after:rounded-none after:border-transparent">
                   <AvatarImage
-                    src={user?.user_metadata?.profile_pic}
+                    src={user.profile_pic}
                     className="rounded-none"
                   />
                   <AvatarFallback className="rounded-none bg-black font-display text-sm text-white">
-                    PA
+                    {initials}
                   </AvatarFallback>
                 </Avatar>
               </DropdownMenuTrigger>
@@ -91,7 +138,7 @@ export function Header() {
               >
                 <DropdownMenuGroup>
                   <DropdownMenuLabel className="px-3 py-2 font-display text-sm uppercase text-black">
-                    {user?.user_metadata?.name ?? "Account"}
+                    {user.username}
                   </DropdownMenuLabel>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator className="h-[3px] bg-black" />
@@ -108,7 +155,7 @@ export function Header() {
                   My Links
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  onClick={() => navigate("/auth")}
+                  onClick={handleLogout}
                   className="cursor-pointer rounded-none px-3 py-2 text-sm font-semibold uppercase tracking-[0.15em] text-[#FF0000] hover:bg-[#FF0000] hover:text-white focus:bg-[#FF0000] focus:text-white"
                 >
                   <HugeiconsIcon
