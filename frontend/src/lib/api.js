@@ -1,0 +1,35 @@
+// Defaults to the local FastAPI backend. Set VITE_API_URL in production.
+const API_BASE_URL = (
+  import.meta.env?.VITE_API_URL ?? "http://localhost:8000"
+).replace(/\/$/, "");
+
+const ACCESS_TOKEN_KEY = "shortli_access_token";
+
+export function saveAccessToken(token) {
+  localStorage.setItem(ACCESS_TOKEN_KEY, token);
+}
+
+export function getAccessToken() {
+  return localStorage.getItem(ACCESS_TOKEN_KEY);
+}
+
+export async function login({ username, password }) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/api/v1/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: username.trim(), password }),
+    });
+  } catch {
+    throw new Error("Could not reach the server. Is the backend running?");
+  }
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail =
+      typeof data?.detail === "string" ? data.detail : null;
+    throw new Error(detail ?? `Login failed (${response.status})`);
+  }
+  return data;
+}
