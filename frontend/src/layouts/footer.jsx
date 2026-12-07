@@ -16,12 +16,17 @@ export function Footer() {
               className="inline-flex items-center gap-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0000FF]"
             >
               <span className="inline-flex border-[3px] border-white bg-white p-1">
-                <img src={logoUrl} alt="" aria-hidden="true" className="size-8" />
+                <img
+                  src={logoUrl}
+                  alt=""
+                  aria-hidden="true"
+                  className="size-8"
+                />
               </span>
               <span className="font-display text-xl uppercase leading-none tracking-wide">
-                Url Shortener
+                SHORTLI
               </span>
-              <span className="sr-only">Url Shortener - home</span>
+              <span className="sr-only">SHORTLI - home</span>
             </Link>
             <p className="mt-4 max-w-xs font-mono text-sm leading-relaxed">
               Paste a long link. Get a short one.
@@ -45,7 +50,7 @@ export function Footer() {
         </div>
 
         <div className="flex flex-col gap-3 border-t-[3px] border-white py-4 font-mono text-xs sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} URL SHORTENER</p>
+          <p>© {new Date().getFullYear()} SHORTLI</p>
           <a
             href="#top"
             className="w-fit px-2 py-1 uppercase hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0000FF]"

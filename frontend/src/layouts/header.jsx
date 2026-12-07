@@ -31,9 +31,9 @@ export function Header() {
             aria-hidden="true"
             className="hidden font-display text-lg uppercase leading-none tracking-wide sm:inline"
           >
-            Url Shortener
+            Shortli
           </span>
-          <span className="sr-only">Url Shortener - home</span>
+          <span className="sr-only">Shortli - home</span>
         </Link>
 
         <div className="flex items-center gap-2 sm:gap-4">
