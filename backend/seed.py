@@ -12,7 +12,7 @@ from sqlmodel import Session, select
 
 from database import create_db_and_tables, engine
 from models import Url, User
-from routers.urls import generate_short_code
+from routers.urls import generate_short_code, hash_long_url
 from security import hash_password
 
 SEED_PASSWORD = "password123"
@@ -65,11 +65,13 @@ def seed(num_users: int, urls_per_user: int) -> None:
 
         for user in users:
             for _ in range(urls_per_user):
+                long_url = fake.url(schemes=["http", "https"])
                 session.add(
                     Url(
                         short_code=unique_short_code(short_codes),
                         is_custom_alias=False,
-                        long_url=fake.url(schemes=["http", "https"]),
+                        long_url=long_url,
+                        url_hash=hash_long_url(long_url),
                         title=fake.catch_phrase(),
                         user_id=user.user_id,
                     )

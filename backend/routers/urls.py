@@ -14,7 +14,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Query, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import col, select
+from sqlmodel import Session, col, select
 
 from cache import get_cached, set_cached
 from database import SessionDep
@@ -29,9 +29,37 @@ MAX_CODE_ATTEMPTS = 5
 LONG_URL_CACHE_TTL_SECONDS = 60 * 60 * 24
 
 
+def hash_long_url(long_url: str) -> str:
+    return sha256(long_url.encode("utf-8")).hexdigest()
+
+
 def long_url_cache_key(user_id: UUID, long_url: str) -> str:
-    url_hash = sha256(long_url.encode("utf-8")).hexdigest()
-    return f"url:{user_id}:{url_hash}"
+    return f"url:{user_id}:{hash_long_url(long_url)}"
+
+
+def is_standard(url: Url) -> bool:
+    return not url.is_custom_alias and url.expires_at is None
+
+
+def find_standard_url(session: Session, user_id: UUID, url_hash: str) -> Url | None:
+    return session.scalars(
+        select(Url)
+        .where(
+            col(Url.user_id) == user_id,
+            col(Url.url_hash) == url_hash,
+            col(Url.is_custom_alias).is_(False),
+            col(Url.expires_at).is_(None),
+        )
+        .order_by(col(Url.created_at).desc())
+    ).first()
+
+
+def apply_title(session: Session, url: Url, title: str | None) -> Url:
+    if title is not None and url.title != title:
+        url.title = title
+        session.commit()
+        session.refresh(url)
+    return url
 
 
 def generate_short_code() -> str:
@@ -51,11 +79,13 @@ def is_expired(url: Url) -> bool:
 def create_url(url_data: UrlCreate, user: CurrentUser, session: SessionDep) -> Url:
     custom_alias = url_data.custom_alias
     long_url = str(url_data.long_url)
+    url_hash = hash_long_url(long_url)
     cache_key = long_url_cache_key(user.user_id, long_url)
 
     # Dedupe per user: re-submitting the same long URL returns the existing
-    # short code. Skipped for custom aliases and expiring URLs, which are
-    # explicit new rows. Redis is only a shortcut; the database decides.
+    # standard short code. Skipped for custom aliases and expiring URLs, which
+    # are explicit new rows. The partial unique index on (user_id, url_hash)
+    # guarantees one standard row; Redis is only a shortcut.
     if custom_alias is None and url_data.expires_at is None:
         cached_code = get_cached(cache_key)
         if cached_code is not None:
@@ -64,20 +94,16 @@ def create_url(url_data: UrlCreate, user: CurrentUser, session: SessionDep) -> U
                 cached_url is not None
                 and cached_url.user_id == user.user_id
                 and cached_url.long_url == long_url
-                and not is_expired(cached_url)
+                and is_standard(cached_url)
             ):
-                return cached_url
+                return apply_title(session, cached_url, url_data.title)
 
-        existing_url = session.scalars(
-            select(Url)
-            .where(col(Url.user_id) == user.user_id, col(Url.long_url) == long_url)
-            .order_by(col(Url.created_at).desc())
-        ).first()
-        if existing_url is not None and not is_expired(existing_url):
+        existing_url = find_standard_url(session, user.user_id, url_hash)
+        if existing_url is not None:
             set_cached(
                 cache_key, existing_url.short_code, LONG_URL_CACHE_TTL_SECONDS
             )
-            return existing_url
+            return apply_title(session, existing_url, url_data.title)
 
     attempts = 1 if custom_alias else MAX_CODE_ATTEMPTS
 
@@ -86,6 +112,7 @@ def create_url(url_data: UrlCreate, user: CurrentUser, session: SessionDep) -> U
             short_code=custom_alias or generate_short_code(),
             is_custom_alias=custom_alias is not None,
             long_url=long_url,
+            url_hash=url_hash,
             title=url_data.title,
             user_id=user.user_id,
             expires_at=url_data.expires_at,
@@ -95,9 +122,15 @@ def create_url(url_data: UrlCreate, user: CurrentUser, session: SessionDep) -> U
             session.commit()
         except IntegrityError:
             session.rollback()
+            # A concurrent standard create won the race: the partial unique
+            # index rejected this row, so return the winner instead of 409.
+            if custom_alias is None and url_data.expires_at is None:
+                existing_url = find_standard_url(session, user.user_id, url_hash)
+                if existing_url is not None:
+                    return apply_title(session, existing_url, url_data.title)
             continue
         session.refresh(url)
-        if url.expires_at is None:
+        if is_standard(url):
             set_cached(cache_key, url.short_code, LONG_URL_CACHE_TTL_SECONDS)
         return url
 

@@ -7,7 +7,7 @@ Author      : @tonybnya
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint
+from sqlalchemy import CheckConstraint, Index, text
 from sqlmodel import Field, SQLModel
 
 
@@ -39,11 +39,22 @@ class Url(SQLModel, table=True):
             "title IS NULL OR length(trim(title)) BETWEEN 1 AND 100",
             name="ck_urls_title_length",
         ),
+        # One standard row per user per destination. Custom-alias and
+        # expiring rows are explicit separate links and stay unconstrained.
+        Index(
+            "uq_urls_user_url_hash_standard",
+            "user_id",
+            "url_hash",
+            unique=True,
+            postgresql_where=text("is_custom_alias = false AND expires_at IS NULL"),
+            sqlite_where=text("is_custom_alias = 0 AND expires_at IS NULL"),
+        ),
     )
 
     short_code: str = Field(primary_key=True, min_length=6, max_length=6)
     is_custom_alias: bool = Field(default=False, nullable=False)
     long_url: str = Field(max_length=2048, nullable=False)
+    url_hash: str = Field(max_length=64, nullable=False)
     title: str | None = Field(default=None, max_length=100, nullable=True)
     user_id: UUID = Field(
         foreign_key="users.user_id", ondelete="CASCADE", index=True, nullable=False

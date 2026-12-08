@@ -137,6 +137,77 @@ def test_create_same_long_url_twice_returns_same_short_code(client, monkeypatch)
     assert len(listed.json()) == 1
 
 
+def test_repeat_standard_submission_updates_title(client):
+    headers = auth_headers(client)
+    first = create_url(client, headers, title="Old title")
+    second = create_url(client, headers, title="New title")
+
+    assert second.status_code == 201
+    assert second.json()["short_code"] == first.json()["short_code"]
+    assert second.json()["title"] == "New title"
+
+    listed = client.get(f"{BASE}/urls", headers=headers)
+    assert len(listed.json()) == 1
+    assert listed.json()[0]["title"] == "New title"
+
+
+def test_plain_create_after_custom_alias_gets_own_standard_code(client):
+    headers = auth_headers(client)
+    alias = create_url(client, headers, custom_alias="promo1")
+
+    plain = create_url(client, headers)
+
+    assert plain.status_code == 201
+    assert plain.json()["short_code"] != alias.json()["short_code"]
+    assert plain.json()["is_custom_alias"] is False
+
+
+def test_alias_and_expiring_duplicates_are_separate_rows(client):
+    headers = auth_headers(client)
+    standard = create_url(client, headers)
+    expires_at = (datetime.now(UTC) + timedelta(days=1)).isoformat()
+    expiring = create_url(client, headers, expires_at=expires_at)
+    alias = create_url(client, headers, custom_alias="promo1")
+
+    codes = {
+        standard.json()["short_code"],
+        expiring.json()["short_code"],
+        alias.json()["short_code"],
+    }
+    assert len(codes) == 3
+
+    listed = client.get(f"{BASE}/urls", headers=headers)
+    assert len(listed.json()) == 3
+
+
+def test_standard_duplicate_row_violates_unique_constraint(client):
+    import pytest
+    from hashlib import sha256
+    from uuid import UUID
+
+    from sqlalchemy.exc import IntegrityError
+    from sqlmodel import Session
+
+    from database import engine
+    from models import Url
+
+    headers = auth_headers(client)
+    first = create_url(client, headers).json()
+
+    with Session(engine) as session:
+        session.add(
+            Url(
+                short_code="zzzz99",
+                is_custom_alias=False,
+                long_url=first["long_url"],
+                url_hash=sha256(first["long_url"].encode("utf-8")).hexdigest(),
+                user_id=UUID(first["user_id"]),
+            )
+        )
+        with pytest.raises(IntegrityError):
+            session.commit()
+
+
 def test_create_same_long_url_for_different_users_gets_own_codes(client):
     tony = auth_headers(client, "tony")
     bob = auth_headers(client, "bobby")
