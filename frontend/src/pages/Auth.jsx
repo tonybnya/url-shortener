@@ -41,7 +41,10 @@ const Auth = () => {
       saveAccessToken(data.access_token);
       navigate("/dashboard", { replace: true });
     } catch (err) {
-      if (mode === "signup" && err.message === "Incorrect username or password") {
+      if (
+        mode === "signup" &&
+        err.message === "Incorrect username or password"
+      ) {
         setMode("login");
         setError("Account created. Please log in.");
       } else {
@@ -54,8 +57,7 @@ const Auth = () => {
 
   return (
     <section className="mx-auto max-w-md py-16">
-      <p className="font-mono text-sm uppercase tracking-[0.2em]">Account</p>
-      <h1 className="mt-3 font-display text-5xl uppercase leading-[1.05]">
+      <h1 className="mt-3 font-display text-5xl text-center uppercase leading-[1.05]">
         {mode === "login" ? "Log in." : "Sign up."}
       </h1>
 
@@ -71,7 +73,7 @@ const Auth = () => {
             setError(null);
           }}
           aria-pressed={mode === "login"}
-          className={`px-4 py-3 text-sm font-semibold uppercase tracking-[0.15em] ${focusClass} ${
+          className={`px-4 py-3 cursor-pointer text-sm font-semibold uppercase tracking-[0.15em] ${focusClass} ${
             mode === "login"
               ? "bg-black text-white"
               : "bg-white text-black hover:bg-black hover:text-white"
@@ -90,7 +92,7 @@ const Auth = () => {
             setError(null);
           }}
           aria-pressed={mode === "signup"}
-          className={`border-l-[3px] border-black px-4 py-3 text-sm font-semibold uppercase tracking-[0.15em] ${focusClass} ${
+          className={`border-l-[3px] border-black px-4 py-3 cursor-pointer text-sm font-semibold uppercase tracking-[0.15em] ${focusClass} ${
             mode === "signup"
               ? "bg-black text-white"
               : "bg-white text-black hover:bg-black hover:text-white"
@@ -146,7 +148,9 @@ const Auth = () => {
               id="password"
               name="password"
               type={showPassword ? "text" : "password"}
-              autoComplete={mode === "signup" ? "new-password" : "current-password"}
+              autoComplete={
+                mode === "signup" ? "new-password" : "current-password"
+              }
               required
               minLength={8}
               maxLength={128}
@@ -256,7 +260,7 @@ const Auth = () => {
         <button
           type="submit"
           disabled={submitting}
-          className={`${primaryButtonClass} mt-8 w-full disabled:cursor-not-allowed disabled:border-[#CCCCCC] disabled:bg-[#F5F5F5] disabled:text-black`}
+          className={`${primaryButtonClass} cursor-pointer mt-8 w-full disabled:cursor-not-allowed disabled:border-[#CCCCCC] disabled:bg-[#F5F5F5] disabled:text-black`}
         >
           {submitting
             ? mode === "signup"

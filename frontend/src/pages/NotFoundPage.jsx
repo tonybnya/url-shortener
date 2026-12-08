@@ -7,10 +7,6 @@ const NotFoundPage = () => {
 
   return (
     <section className="mx-auto flex max-w-3xl flex-col items-start py-12">
-      <p className="border-[3px] border-black bg-white px-3 py-1 font-mono text-xs uppercase tracking-[0.2em]">
-        Error 404
-      </p>
-
       <h1
         aria-label="Error 404: page not found"
         className="mt-6 font-display text-[clamp(5rem,16vw,10rem)] leading-none"
