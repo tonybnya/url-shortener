@@ -108,6 +108,31 @@ def test_expired_url_returns_404(client):
     )
 
 
+def test_short_code_stops_redirecting_once_expiry_passes(client):
+    from sqlmodel import Session
+
+    from database import engine
+    from models import Url
+
+    headers = auth_headers(client)
+    expires_at = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
+    created = create_url(client, headers, expires_at=expires_at).json()
+    short_code = created["short_code"]
+
+    assert created["expires_at"] is not None
+    before = client.get(f"{BASE}/urls/{short_code}", follow_redirects=False)
+    assert before.status_code == 307
+    assert before.headers["location"] == "https://example.com/page"
+
+    with Session(engine) as session:
+        url = session.get(Url, short_code)
+        url.expires_at = datetime.now(UTC) - timedelta(minutes=1)
+        session.commit()
+
+    after = client.get(f"{BASE}/urls/{short_code}", follow_redirects=False)
+    assert after.status_code == 404
+
+
 def test_list_returns_only_own_urls(client):
     tony = auth_headers(client, "tony")
     bob = auth_headers(client, "bobby")
