@@ -133,6 +133,81 @@ def test_short_code_stops_redirecting_once_expiry_passes(client):
     assert after.status_code == 404
 
 
+def test_expired_redirect_deletes_row(client):
+    from sqlmodel import Session
+
+    from database import engine
+    from models import Url
+
+    headers = auth_headers(client)
+    expires_at = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
+    short_code = create_url(client, headers, expires_at=expires_at).json()["short_code"]
+
+    with Session(engine) as session:
+        url = session.get(Url, short_code)
+        url.expires_at = datetime.now(UTC) - timedelta(minutes=1)
+        session.commit()
+
+    response = client.get(f"{BASE}/urls/{short_code}", follow_redirects=False)
+    assert response.status_code == 404
+
+    with Session(engine) as session:
+        assert session.get(Url, short_code) is None
+
+
+def test_list_purges_expired_rows(client):
+    from sqlmodel import Session
+
+    from database import engine
+    from models import Url
+
+    headers = auth_headers(client)
+    expires_at = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
+    expired_code = create_url(client, headers, expires_at=expires_at).json()[
+        "short_code"
+    ]
+    live_code = create_url(client, headers).json()["short_code"]
+
+    with Session(engine) as session:
+        url = session.get(Url, expired_code)
+        url.expires_at = datetime.now(UTC) - timedelta(minutes=1)
+        session.commit()
+
+    response = client.get(f"{BASE}/urls", headers=headers)
+    assert [u["short_code"] for u in response.json()] == [live_code]
+
+    with Session(engine) as session:
+        assert session.get(Url, expired_code) is None
+        assert session.get(Url, live_code) is not None
+
+
+def test_purge_expired_urls_removes_only_expired(client):
+    from sqlmodel import Session
+
+    from database import engine
+    from models import Url
+    from routers.urls import purge_expired_urls
+
+    headers = auth_headers(client)
+    create_url(client, headers)
+    expires_at = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
+    expired_code = create_url(client, headers, expires_at=expires_at).json()[
+        "short_code"
+    ]
+
+    with Session(engine) as session:
+        url = session.get(Url, expired_code)
+        url.expires_at = datetime.now(UTC) - timedelta(minutes=1)
+        session.commit()
+
+    with Session(engine) as session:
+        removed = purge_expired_urls(session)
+
+    assert removed == 1
+    with Session(engine) as session:
+        assert session.get(Url, expired_code) is None
+
+
 def test_list_returns_only_own_urls(client):
     tony = auth_headers(client, "tony")
     bob = auth_headers(client, "bobby")

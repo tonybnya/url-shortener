@@ -75,6 +75,18 @@ def is_expired(url: Url) -> bool:
     return expires_at <= datetime.now(UTC)
 
 
+def purge_expired_urls(session: Session, user_id: UUID | None = None) -> int:
+    query = select(Url).where(col(Url.expires_at).is_not(None))
+    if user_id is not None:
+        query = query.where(col(Url.user_id) == user_id)
+    expired = [url for url in session.scalars(query).all() if is_expired(url)]
+    for url in expired:
+        session.delete(url)
+    if expired:
+        session.commit()
+    return len(expired)
+
+
 @router.post("", response_model=UrlRead, status_code=status.HTTP_201_CREATED)
 def create_url(url_data: UrlCreate, user: CurrentUser, session: SessionDep) -> Url:
     custom_alias = url_data.custom_alias
@@ -145,6 +157,7 @@ def list_urls(
     session: SessionDep,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> list[Url]:
+    purge_expired_urls(session, user_id=user.user_id)
     return list(
         session.scalars(
             select(Url)
@@ -158,7 +171,11 @@ def list_urls(
 @router.get("/{short_code}")
 def redirect(short_code: str, session: SessionDep) -> RedirectResponse:
     url = session.get(Url, short_code)
-    if url is None or is_expired(url):
+    if url is not None and is_expired(url):
+        session.delete(url)
+        session.commit()
+        url = None
+    if url is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Short URL not found"
         )

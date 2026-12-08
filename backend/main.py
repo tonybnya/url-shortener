@@ -4,6 +4,7 @@ Description : App entry point
 Author      : @tonybnya
 """
 
+import asyncio
 import os
 from contextlib import asynccontextmanager
 
@@ -11,8 +12,9 @@ from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
+from sqlmodel import Session
 
-from database import create_db_and_tables
+from database import create_db_and_tables, engine
 from routers import auth, urls
 from routers.auth import limiter
 
@@ -25,10 +27,25 @@ cors_origins = [
 ]
 
 
+async def purge_expired_loop() -> None:
+    while True:
+        try:
+            with Session(engine) as session:
+                urls.purge_expired_urls(session)
+        except Exception:
+            pass
+        await asyncio.sleep(3600)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     create_db_and_tables()
-    yield
+    cleanup_task = asyncio.create_task(purge_expired_loop())
+    try:
+        yield
+    finally:
+        cleanup_task.cancel()
+        await asyncio.gather(cleanup_task, return_exceptions=True)
 
 
 app = FastAPI(lifespan=lifespan)
