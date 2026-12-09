@@ -13,7 +13,6 @@ import {
   getShortUrl,
   listUrls,
 } from "../lib/api";
-import { buildUserUrlsPdf } from "../lib/pdf";
 import { focusClass, inputClass, primaryButtonClass } from "../lib/classes";
 
 const PAGE_SIZE = 5;
@@ -204,6 +203,7 @@ const Dashboard = () => {
         const urls = await fetchExportJson(
           "/api/v1/urls/export-data?format=json",
         );
+        const { buildUserUrlsPdf } = await import("../lib/pdf");
         (await buildUserUrlsPdf(urls)).save(filename);
       } else {
         await downloadExport(

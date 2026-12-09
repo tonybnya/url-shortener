@@ -19,6 +19,7 @@ from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import col, select
 
+from cache import delete_cached
 from database import SessionDep
 from models import Url, User, snapshot_deleted_url
 from schemas import UserCreate, UserRead
@@ -147,6 +148,8 @@ def read_current_user(user: CurrentUser) -> User:
 def delete_current_user(user: CurrentUser, session: SessionDep) -> None:
     urls = session.scalars(select(Url).where(col(Url.user_id) == user.user_id)).all()
     session.add_all(snapshot_deleted_url(url, user.username) for url in urls)
+    for url in urls:
+        delete_cached(f"redirect:{url.short_code}")
     session.exec(delete(Url).where(col(Url.user_id) == user.user_id))
     session.delete(user)
     session.commit()

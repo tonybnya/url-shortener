@@ -11,7 +11,7 @@ from datetime import UTC, datetime, time, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
-from sqlalchemy import desc, func
+from sqlalchemy import case, desc, func
 from sqlmodel import Session, col, select
 
 from database import SessionDep
@@ -31,10 +31,15 @@ from schemas import (
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 
-def _count(session: Session, model, *conditions) -> int:
-    return (
-        session.scalar(select(func.count()).select_from(model).where(*conditions)) or 0
-    )
+def _counts(session: Session, model, *conditions) -> list[int]:
+    # Total plus one conditional count per condition, in a single query
+    # instead of one round trip per metric.
+    exprs = [func.count()] + [
+        func.coalesce(func.sum(case((condition, 1), else_=0)), 0)
+        for condition in conditions
+    ]
+    row = session.exec(select(*exprs).select_from(model)).one()
+    return [int(value) for value in row]
 
 
 def _daily_counts(
@@ -67,6 +72,21 @@ def admin_stats(user: CurrentUser, session: SessionDep) -> AdminStats:
     purge_expired_urls(session)
     cutoff = datetime.now(UTC) - timedelta(days=7)
 
+    user_total, users_last_7 = _counts(session, User, col(User.created_at) >= cutoff)
+    url_total, custom_alias_links, expiring_links, links_last_7 = _counts(
+        session,
+        Url,
+        col(Url.is_custom_alias).is_(True),
+        col(Url.expires_at).is_not(None),
+        col(Url.created_at) >= cutoff,
+    )
+    deleted_total, deleted_last_7 = _counts(
+        session, DeletedUrl, col(DeletedUrl.deleted_at) >= cutoff
+    )
+    expired_total, expired_last_7 = _counts(
+        session, ExpiredUrl, col(ExpiredUrl.expires_at) >= cutoff
+    )
+
     top_rows = session.exec(
         select(User.username, func.count(col(Url.short_code)))
         .join(Url, col(Url.user_id) == col(User.user_id))
@@ -87,20 +107,16 @@ def admin_stats(user: CurrentUser, session: SessionDep) -> AdminStats:
     ).all()
 
     return AdminStats(
-        total_users=_count(session, User),
-        total_links=_count(session, Url),
-        custom_alias_links=_count(session, Url, col(Url.is_custom_alias).is_(True)),
-        expiring_links=_count(session, Url, col(Url.expires_at).is_not(None)),
-        links_last_7_days=_count(session, Url, col(Url.created_at) >= cutoff),
-        users_last_7_days=_count(session, User, col(User.created_at) >= cutoff),
-        deleted_links_total=_count(session, DeletedUrl),
-        deleted_links_last_7_days=_count(
-            session, DeletedUrl, col(DeletedUrl.deleted_at) >= cutoff
-        ),
-        expired_links_total=_count(session, ExpiredUrl),
-        expired_links_last_7_days=_count(
-            session, ExpiredUrl, col(ExpiredUrl.expires_at) >= cutoff
-        ),
+        total_users=user_total,
+        total_links=url_total,
+        custom_alias_links=custom_alias_links,
+        expiring_links=expiring_links,
+        links_last_7_days=links_last_7,
+        users_last_7_days=users_last_7,
+        deleted_links_total=deleted_total,
+        deleted_links_last_7_days=deleted_last_7,
+        expired_links_total=expired_total,
+        expired_links_last_7_days=expired_last_7,
         links_by_day=_daily_counts(
             session, [(Url, "created_at"), (DeletedUrl, "url_created_at")]
         ),

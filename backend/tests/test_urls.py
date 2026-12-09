@@ -547,3 +547,38 @@ def test_search_and_filters_combine_with_pagination(client):
     ).json()
     assert custom["total"] == 1
     assert custom["items"][0]["short_code"] == "trip99"
+
+
+def test_redirect_caches_long_url(client, monkeypatch):
+    from sqlmodel import Session
+
+    from database import engine
+    from models import Url
+
+    store = fake_cache(monkeypatch)
+    headers = auth_headers(client)
+    code = create_url(client, headers).json()["short_code"]
+
+    first = client.get(f"{BASE}/urls/{code}", follow_redirects=False)
+    assert first.headers["location"] == "https://example.com/page"
+    assert store[f"redirect:{code}"] == "https://example.com/page"
+
+    with Session(engine) as session:
+        url = session.get(Url, code)
+        url.long_url = "https://example.com/changed"
+        session.commit()
+
+    second = client.get(f"{BASE}/urls/{code}", follow_redirects=False)
+    assert second.headers["location"] == "https://example.com/page"
+
+
+def test_delete_evicts_redirect_cache(client, monkeypatch):
+    store = fake_cache(monkeypatch)
+    headers = auth_headers(client)
+    code = create_url(client, headers).json()["short_code"]
+    client.get(f"{BASE}/urls/{code}", follow_redirects=False)
+    assert f"redirect:{code}" in store
+
+    client.delete(f"{BASE}/urls/{code}", headers=headers)
+
+    assert f"redirect:{code}" not in store

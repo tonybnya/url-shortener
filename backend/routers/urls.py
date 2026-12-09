@@ -74,13 +74,17 @@ def is_expired(url: Url) -> bool:
 
 
 def purge_expired_urls(session: Session, user_id: UUID | None = None) -> int:
-    query = select(Url).where(col(Url.expires_at).is_not(None))
+    query = select(Url).where(
+        col(Url.expires_at).is_not(None),
+        col(Url.expires_at) <= datetime.now(UTC),
+    )
     if user_id is not None:
         query = query.where(col(Url.user_id) == user_id)
-    expired = [url for url in session.scalars(query).all() if is_expired(url)]
+    expired = session.scalars(query).all()
     for url in expired:
         owner = session.get(User, url.user_id)
         session.add(snapshot_expired_url(url, owner.username if owner else "unknown"))
+        delete_cached(f"redirect:{url.short_code}")
         session.delete(url)
     if expired:
         session.commit()
@@ -250,10 +254,16 @@ def export_user_urls(
 
 @router.get("/{short_code}")
 def redirect(short_code: str, session: SessionDep) -> RedirectResponse:
+    cache_key = f"redirect:{short_code}"
+    cached_url = get_cached(cache_key)
+    if cached_url is not None:
+        return RedirectResponse(cached_url)
+
     url = session.get(Url, short_code)
     if url is not None and is_expired(url):
         owner = session.get(User, url.user_id)
         session.add(snapshot_expired_url(url, owner.username if owner else "unknown"))
+        delete_cached(cache_key)
         session.delete(url)
         session.commit()
         url = None
@@ -261,6 +271,13 @@ def redirect(short_code: str, session: SessionDep) -> RedirectResponse:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Short URL not found"
         )
+    ttl = 3600
+    if url.expires_at is not None:
+        expires_at = url.expires_at
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=UTC)
+        ttl = min(ttl, max(int((expires_at - datetime.now(UTC)).total_seconds()), 1))
+    set_cached(cache_key, url.long_url, ttl)
     return RedirectResponse(url.long_url)
 
 
@@ -276,4 +293,5 @@ def delete_url(short_code: str, user: CurrentUser, session: SessionDep) -> Respo
     session.delete(url)
     session.commit()
     delete_cached(long_url_cache_key(user.user_id, url.long_url))
+    delete_cached(f"redirect:{short_code}")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
