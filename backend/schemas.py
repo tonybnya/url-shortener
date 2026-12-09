@@ -114,6 +114,17 @@ class RecentDeletion(SQLModel):
     deleted_at: datetime
 
 
+class ExpiredLink(SQLModel):
+    short_code: str
+    title: str | None
+    long_url: str
+    username: str
+    was_custom_alias: bool
+    expires_at: datetime | None
+    url_created_at: datetime
+    purged_at: datetime
+
+
 class AdminStats(SQLModel):
     total_users: int
     total_links: int

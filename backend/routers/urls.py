@@ -4,6 +4,9 @@ Description : Routers for short urls creation & retrieval
 Author      : @tonybnya
 """
 
+import csv
+import io
+import json
 import secrets
 import string
 from datetime import UTC, datetime
@@ -198,6 +201,51 @@ def list_urls(
         ).all()
     )
     return UrlPage(items=items, total=total)
+
+
+@router.get("/export-data")
+def export_user_urls(
+    user: CurrentUser,
+    session: SessionDep,
+    format: Annotated[Literal["csv", "json"], Query()] = "json",
+) -> Response:
+    purge_expired_urls(session, user_id=user.user_id)
+    urls = session.scalars(
+        select(Url)
+        .where(col(Url.user_id) == user.user_id)
+        .order_by(col(Url.created_at).desc())
+    ).all()
+    rows = [UrlRead.model_validate(url).model_dump(mode="json") for url in urls]
+    stamp = datetime.now(UTC).date().isoformat()
+
+    if format == "csv":
+        buffer = io.StringIO()
+        writer = csv.DictWriter(
+            buffer,
+            fieldnames=[
+                "short_code",
+                "is_custom_alias",
+                "long_url",
+                "title",
+                "created_at",
+                "expires_at",
+            ],
+        )
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({key: row[key] for key in writer.fieldnames})
+        return Response(
+            content=buffer.getvalue(),
+            media_type="text/csv",
+            headers={
+                "Content-Disposition": f'attachment; filename="my-urls-{stamp}.csv"'
+            },
+        )
+    return Response(
+        content=json.dumps(rows),
+        media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="my-urls-{stamp}.json"'},
+    )
 
 
 @router.get("/{short_code}")

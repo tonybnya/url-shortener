@@ -4,9 +4,13 @@ Description : Admin-only aggregate analytics
 Author      : @tonybnya
 """
 
+import csv
+import io
+import json
 from datetime import UTC, datetime, time, timedelta
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, Response, status
 from sqlalchemy import desc, func
 from sqlmodel import Session, col, select
 
@@ -14,7 +18,15 @@ from database import SessionDep
 from models import DeletedUrl, ExpiredUrl, Url, User
 from routers.auth import CurrentUser
 from routers.urls import purge_expired_urls
-from schemas import AdminStats, DayCount, RecentDeletion, RecentLink, TopUserStat
+from schemas import (
+    AdminStats,
+    DayCount,
+    ExpiredLink,
+    RecentDeletion,
+    RecentLink,
+    TopUserStat,
+    UserRead,
+)
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -121,4 +133,112 @@ def admin_stats(user: CurrentUser, session: SessionDep) -> AdminStats:
             )
             for deleted in recent_deletion_rows
         ],
+    )
+
+
+@router.get("/export-data")
+def admin_export(
+    user: CurrentUser,
+    session: SessionDep,
+    format: Annotated[Literal["csv", "json"], Query()] = "json",
+) -> Response:
+    if not user.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required",
+        )
+
+    purge_expired_urls(session)
+    stamp = datetime.now(UTC).date().isoformat()
+
+    url_rows = session.exec(
+        select(Url, User.username)
+        .join(User, col(User.user_id) == col(Url.user_id))
+        .order_by(col(Url.created_at).desc())
+    ).all()
+    urls = [
+        RecentLink(
+            short_code=url.short_code,
+            title=url.title,
+            long_url=url.long_url,
+            username=username,
+            is_custom_alias=url.is_custom_alias,
+            expires_at=url.expires_at,
+            created_at=url.created_at,
+        )
+        for url, username in url_rows
+    ]
+
+    if format == "csv":
+        buffer = io.StringIO()
+        writer = csv.DictWriter(
+            buffer,
+            fieldnames=[
+                "short_code",
+                "title",
+                "long_url",
+                "username",
+                "is_custom_alias",
+                "expires_at",
+                "created_at",
+            ],
+        )
+        writer.writeheader()
+        for link in urls:
+            writer.writerow(link.model_dump(mode="json"))
+        return Response(
+            content=buffer.getvalue(),
+            media_type="text/csv",
+            headers={
+                "Content-Disposition": (
+                    f'attachment; filename="shortli-urls-{stamp}.csv"'
+                )
+            },
+        )
+
+    users = session.scalars(select(User).order_by(col(User.username))).all()
+    deleted_rows = session.scalars(
+        select(DeletedUrl).order_by(col(DeletedUrl.deleted_at).desc())
+    ).all()
+    expired_rows = session.scalars(
+        select(ExpiredUrl).order_by(col(ExpiredUrl.purged_at).desc())
+    ).all()
+    payload = {
+        "exported_at": datetime.now(UTC).isoformat(),
+        "users": [UserRead.model_validate(u).model_dump(mode="json") for u in users],
+        "urls": [link.model_dump(mode="json") for link in urls],
+        "deleted_urls": [
+            RecentDeletion(
+                short_code=d.short_code,
+                title=d.title,
+                long_url=d.long_url,
+                username=d.username,
+                was_custom_alias=d.was_custom_alias,
+                url_created_at=d.url_created_at,
+                deleted_at=d.deleted_at,
+            ).model_dump(mode="json")
+            for d in deleted_rows
+        ],
+        "expired_urls": [
+            ExpiredLink(
+                short_code=e.short_code,
+                title=e.title,
+                long_url=e.long_url,
+                username=e.username,
+                was_custom_alias=e.was_custom_alias,
+                expires_at=e.expires_at,
+                url_created_at=e.url_created_at,
+                purged_at=e.purged_at,
+            ).model_dump(mode="json")
+            for e in expired_rows
+        ],
+    }
+    return Response(
+        content=json.dumps(payload),
+        media_type="application/json",
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="shortli-export-{stamp}.json"'
+            )
+        },
     )
