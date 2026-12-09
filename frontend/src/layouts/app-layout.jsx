@@ -5,7 +5,7 @@ import { Header } from "./header";
 
 const AppLayout = () => {
   return (
-    <div className="flex min-h-screen flex-col bg-white font-sans text-black">
+    <div id="top" className="flex min-h-screen flex-col bg-white font-sans text-black">
       <Header />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
         <Outlet />
