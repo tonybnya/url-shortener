@@ -86,12 +86,12 @@ const AdminPanel = () => {
   const tiles = stats
     ? [
         ["Total users", stats.total_users],
-        ["Total links", stats.total_links],
+        ["Total urls", stats.total_links],
         ["Custom aliases", stats.custom_alias_links],
-        ["Expiring links", stats.expiring_links],
-        ["Links last 7 days", stats.links_last_7_days],
+        ["Expiring urls", stats.expiring_links],
+        ["Urls last 7 days", stats.links_last_7_days],
         ["Users last 7 days", stats.users_last_7_days],
-        ["Deleted links", stats.deleted_links_total],
+        ["Deleted urls", stats.deleted_links_total],
         ["Deleted last 7 days", stats.deleted_links_last_7_days],
       ]
     : [];
@@ -102,7 +102,7 @@ const AdminPanel = () => {
         Analytics.
       </h1>
       <p className="mt-3 font-mono text-sm uppercase tracking-[0.15em]">
-        All users and links across Shortli
+        All users and urls across Shortli
       </p>
 
       <ErrorMessage className="mt-6">{error}</ErrorMessage>
@@ -133,9 +133,9 @@ const AdminPanel = () => {
             </div>
 
             <div className="mt-8 grid gap-4 lg:grid-cols-2">
-              <DayChart title="Links created per day" data={stats.links_by_day} />
+              <DayChart title="Urls created per day" data={stats.links_by_day} />
               <DayChart
-                title="Links deleted per day"
+                title="Urls deleted per day"
                 data={stats.deletions_by_day}
               />
             </div>
@@ -160,7 +160,7 @@ const AdminPanel = () => {
                       </span>
                       <span className="shrink-0 font-mono text-sm">
                         {entry.link_count}{" "}
-                        {entry.link_count === 1 ? "link" : "links"}
+                        {entry.link_count === 1 ? "url" : "urls"}
                       </span>
                     </div>
                     <div className="mt-3 h-4 border-[3px] border-black">
@@ -177,11 +177,11 @@ const AdminPanel = () => {
             )}
 
             <h2 className="mt-12 border-b-[3px] border-black pb-3 font-display text-2xl uppercase leading-none">
-              Recent links
+              Recent urls
             </h2>
             {stats.recent_links.length === 0 ? (
               <p className="mt-6 border-[3px] border-black bg-white p-6 font-mono text-sm">
-                No links yet.
+                No urls yet.
               </p>
             ) : (
               <ul className="mt-6 border-[3px] border-black bg-white">

@@ -102,7 +102,7 @@ export async function listUrls({ limit = 50, offset = 0, q = "", kind = "all", e
 
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    throw toError(data, `Could not load your links (${response.status})`);
+    throw toError(data, `Could not load your urls (${response.status})`);
   }
   // Older backends returned a bare array with no total.
   return Array.isArray(data) ? { items: data, total: data.length } : data;
@@ -125,7 +125,7 @@ export async function createUrl({ long_url, title, custom_alias, expires_at }) {
 
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    throw toError(data, `Could not create the link (${response.status})`);
+    throw toError(data, `Could not create the url (${response.status})`);
   }
   // 201 means a new code was minted; 200 means the long url already had one.
   return { url: data, reused: response.status === 200 };
@@ -147,7 +147,7 @@ export async function deleteUrl(shortCode) {
 
   if (!response.ok) {
     const data = await response.json().catch(() => null);
-    throw toError(data, `Could not delete the link (${response.status})`);
+    throw toError(data, `Could not delete the url (${response.status})`);
   }
 }
 

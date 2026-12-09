@@ -131,7 +131,7 @@ const Dashboard = () => {
         custom_alias: alias.trim() || undefined,
         expires_at: expires ? expires.toISOString() : undefined,
       });
-      toast.success(reused ? "Link already exists" : "Link shortened", {
+      toast.success(reused ? "Url already exists" : "Url shortened", {
         description: getShortUrl(created.short_code),
       });
       setLongUrl("");
@@ -157,7 +157,7 @@ const Dashboard = () => {
       }, 2000);
     } catch {
       setError(
-        "Could not copy the link. Copy it from the address bar instead.",
+        "Could not copy the url. Copy it from the address bar instead.",
       );
     }
   };
@@ -167,7 +167,7 @@ const Dashboard = () => {
     setDeletingCode(shortCode);
     try {
       await deleteUrl(shortCode);
-      toast.success("Link deleted", {
+      toast.success("Url deleted", {
         description: getShortUrl(shortCode),
       });
       setConfirmCode(null);
@@ -179,7 +179,7 @@ const Dashboard = () => {
       setError(err.message);
       // The banner sits at the top of the page; toast so the failure is
       // visible next to the row the user just clicked.
-      toast.error("Could not delete the link", { description: err.message });
+      toast.error("Could not delete the url", { description: err.message });
     } finally {
       setDeletingCode(null);
     }
@@ -202,7 +202,7 @@ const Dashboard = () => {
   return (
     <section className="py-10">
       <h1 className="font-display text-5xl uppercase leading-none">
-        Your links.
+        Your urls.
       </h1>
       <p className="mt-3 font-mono text-sm uppercase tracking-[0.15em]">
         {filtersActive ? `${total} matching` : `${total} saved`}
@@ -215,7 +215,7 @@ const Dashboard = () => {
         className="mt-8 border-[3px] border-black bg-white p-6"
       >
         <h2 className="font-display text-2xl uppercase leading-none">
-          Shorten a link
+          Shorten a url
         </h2>
 
         <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -275,7 +275,7 @@ const Dashboard = () => {
               title="Exactly 6 letters, digits, dashes, or underscores"
               value={alias}
               onChange={(event) => setAlias(event.target.value)}
-              placeholder="mylink"
+              placeholder="myurl1"
               className={inputClass}
             />
           </div>
@@ -310,12 +310,12 @@ const Dashboard = () => {
                 Creating...
               </span>
             ) : (
-              "Create link"
+              "Create url"
             )}
           </button>
           <p className="font-mono text-xs">
             Alias: 6 letters, digits, dash, or underscore. Re-submitting the
-            same url returns the existing link.
+            same url returns the existing url.
           </p>
         </div>
       </form>
@@ -345,7 +345,7 @@ const Dashboard = () => {
               htmlFor="kindFilter"
               className="font-display text-sm uppercase leading-none"
             >
-              Link type
+              Url type
             </label>
             <select
               id="kindFilter"
@@ -358,7 +358,7 @@ const Dashboard = () => {
               }}
               className={inputClass}
             >
-              <option value="all">All links</option>
+              <option value="all">All urls</option>
               <option value="custom">Custom alias</option>
               <option value="standard">Standard</option>
             </select>
@@ -407,7 +407,7 @@ const Dashboard = () => {
         className="mt-12 flex scroll-mt-24 items-end justify-between gap-4 border-b-[3px] border-black pb-3"
       >
         <h2 className="font-display text-2xl uppercase leading-none">
-          Saved links
+          Saved urls
         </h2>
       </div>
 
@@ -417,12 +417,12 @@ const Dashboard = () => {
           className="mt-6 flex items-center gap-3 border-[3px] border-black bg-white px-4 py-3 font-mono text-sm"
         >
           <Spinner size={16} />
-          Loading your links...
+          Loading your urls...
         </p>
       ) : urls.length === 0 ? (
         <p className="mt-6 border-[3px] border-black bg-white p-6 font-mono text-sm">
           {filtersActive
-            ? "No links match your search or filters. Clear them above to see everything."
+            ? "No urls match your search or filters. Clear them above to see everything."
             : "Nothing here yet. Paste a url above and it will show up in this list."}
         </p>
       ) : (
@@ -435,7 +435,7 @@ const Dashboard = () => {
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-display text-lg uppercase leading-none sm:text-xl">
-                    {url.title || "Untitled link"}
+                    {url.title || "Untitled url"}
                   </p>
 
                   <a
@@ -494,7 +494,7 @@ const Dashboard = () => {
                   <button
                     type="button"
                     onClick={() => handleCopy(url.short_code)}
-                    aria-label={`Copy short link for ${url.title || url.short_code}`}
+                    aria-label={`Copy short url for ${url.title || url.short_code}`}
                     className={`border-[3px] cursor-pointer border-black bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-black hover:text-white active:border-[5px] ${focusClass}`}
                   >
                     {copiedCode === url.short_code ? "Copied" : "Copy"}
