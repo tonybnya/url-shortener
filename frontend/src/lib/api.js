@@ -45,7 +45,7 @@ export async function login({ username, password }) {
       body: JSON.stringify({ username: username.trim(), password }),
     });
   } catch {
-    throw new Error("Could not reach the server. Is the backend running?");
+    throw new Error("Could not reach the server. Try again later.");
   }
 
   const data = await response.json().catch(() => null);
@@ -65,7 +65,7 @@ export async function register({ username, password }) {
       body: JSON.stringify({ username: username.trim(), password }),
     });
   } catch {
-    throw new Error("Could not reach the server. Is the backend running?");
+    throw new Error("Could not reach the server. Try again later.");
   }
 
   const data = await response.json().catch(() => null);
