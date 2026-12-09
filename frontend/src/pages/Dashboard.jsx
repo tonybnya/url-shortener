@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
 
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Spinner } from "../components/Spinner";
@@ -19,7 +20,9 @@ function pageNumbers(current, totalPages) {
     return Array.from({ length: totalPages }, (_, index) => index + 1);
   }
 
-  const visible = [...new Set([1, current - 1, current, current + 1, totalPages])]
+  const visible = [
+    ...new Set([1, current - 1, current, current + 1, totalPages]),
+  ]
     .filter((page) => page >= 1 && page <= totalPages)
     .sort((a, b) => a - b);
 
@@ -44,6 +47,7 @@ const Dashboard = () => {
   const [alias, setAlias] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
   const [copiedCode, setCopiedCode] = useState(null);
+  const [qrCode, setQrCode] = useState(null);
   const listTop = useRef(null);
 
   useEffect(() => {
@@ -126,7 +130,9 @@ const Dashboard = () => {
         setCopiedCode((current) => (current === shortCode ? null : current));
       }, 2000);
     } catch {
-      setError("Could not copy the link. Copy it from the address bar instead.");
+      setError(
+        "Could not copy the link. Copy it from the address bar instead.",
+      );
     }
   };
 
@@ -134,7 +140,9 @@ const Dashboard = () => {
 
   return (
     <section className="py-10">
-      <h1 className="font-display text-5xl uppercase leading-none">Your links.</h1>
+      <h1 className="font-display text-5xl uppercase leading-none">
+        Your links.
+      </h1>
       <p className="mt-3 font-mono text-sm uppercase tracking-[0.15em]">
         {total} saved
       </p>
@@ -245,8 +253,8 @@ const Dashboard = () => {
             )}
           </button>
           <p className="font-mono text-xs">
-            Alias: 6 letters, digits, dash, or underscore. Re-submitting the same
-            url returns the existing link.
+            Alias: 6 letters, digits, dash, or underscore. Re-submitting the
+            same url returns the existing link.
           </p>
         </div>
       </form>
@@ -318,15 +326,60 @@ const Dashboard = () => {
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => handleCopy(url.short_code)}
-                  aria-label={`Copy short link for ${url.title || url.short_code}`}
-                  className={`shrink-0 border-[3px] border-black bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-black hover:text-white active:border-[5px] ${focusClass}`}
-                >
-                  {copiedCode === url.short_code ? "Copied" : "Copy"}
-                </button>
+                <div className="flex shrink-0 gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setQrCode(
+                        qrCode === url.short_code ? null : url.short_code,
+                      )
+                    }
+                    aria-expanded={qrCode === url.short_code}
+                    aria-controls={`qr-${url.short_code}`}
+                    aria-label={`${qrCode === url.short_code ? "Hide" : "Show"} QR code for ${url.title || url.short_code}`}
+                    className={`border-[3px] border-black cursor-pointer px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] active:border-[5px] ${focusClass} ${
+                      qrCode === url.short_code
+                        ? "bg-black text-white"
+                        : "bg-white hover:bg-black hover:text-white"
+                    }`}
+                  >
+                    QR
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(url.short_code)}
+                    aria-label={`Copy short link for ${url.title || url.short_code}`}
+                    className={`border-[3px] cursor-pointer border-black bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-black hover:text-white active:border-[5px] ${focusClass}`}
+                  >
+                    {copiedCode === url.short_code ? "Copied" : "Copy"}
+                  </button>
+                </div>
               </div>
+
+              {qrCode === url.short_code && (
+                <div
+                  id={`qr-${url.short_code}`}
+                  className="mt-4 flex flex-wrap items-center gap-4 border-[3px] border-black p-4"
+                >
+                  <QRCodeSVG
+                    value={getShortUrl(url.short_code)}
+                    size={144}
+                    level="M"
+                    marginSize={0}
+                    bgColor="#FFFFFF"
+                    fgColor="#000000"
+                  />
+                  <div className="min-w-0">
+                    <p className="font-mono text-xs uppercase tracking-[0.15em]">
+                      Scan to open
+                    </p>
+                    <p className="mt-1 break-all font-mono text-xs">
+                      {getShortUrl(url.short_code)}
+                    </p>
+                  </div>
+                </div>
+              )}
             </li>
           ))}
         </ul>
