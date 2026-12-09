@@ -91,6 +91,13 @@ export function Header() {
             <NavLink to="/dashboard" className={navLinkClass}>
               Dashboard
             </NavLink>
+            {user?.is_admin && (
+              <span className="hidden sm:inline">
+                <NavLink to="/admin" className={navLinkClass}>
+                  Admin
+                </NavLink>
+              </span>
+            )}
           </nav>
           {authPending ? (
             <span

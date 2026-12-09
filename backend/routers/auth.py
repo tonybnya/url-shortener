@@ -41,9 +41,7 @@ def build_limiter(redis_url: str | None = None) -> Limiter:
     url = (redis_url if redis_url is not None else os.getenv("REDIS_URL", "")).strip()
     if url:
         try:
-            redis.Redis.from_url(
-                url, socket_connect_timeout=5, socket_timeout=5
-            ).ping()
+            redis.Redis.from_url(url, socket_connect_timeout=5, socket_timeout=5).ping()
             return Limiter(key_func=get_remote_address, storage_uri=url)
         except redis.RedisError as exc:
             print(
@@ -89,9 +87,7 @@ def register(user_data: UserCreate, session: SessionDep) -> User:
 
 @router.post("/login", response_model=TokenResponse)
 @limiter.limit("5/minute")
-def login(
-    request: Request, credentials: LoginRequest, session: SessionDep
-) -> dict:
+def login(request: Request, credentials: LoginRequest, session: SessionDep) -> dict:
     user = session.scalars(
         select(User).where(User.username == credentials.username)
     ).first()

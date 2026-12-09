@@ -17,6 +17,7 @@ class UserRead(SQLModel):
     username: str
     created_at: datetime
     updated_at: datetime
+    is_admin: bool = False
 
 
 class UserCreate(SQLModel):
@@ -81,3 +82,29 @@ class UrlRead(SQLModel):
 class UrlPage(SQLModel):
     items: list[UrlRead]
     total: int
+
+
+class TopUserStat(SQLModel):
+    username: str
+    link_count: int
+
+
+class RecentLink(SQLModel):
+    short_code: str
+    title: str | None
+    long_url: str
+    username: str
+    is_custom_alias: bool
+    expires_at: datetime | None
+    created_at: datetime
+
+
+class AdminStats(SQLModel):
+    total_users: int
+    total_links: int
+    custom_alias_links: int
+    expiring_links: int
+    links_last_7_days: int
+    users_last_7_days: int
+    top_users: list[TopUserStat]
+    recent_links: list[RecentLink]

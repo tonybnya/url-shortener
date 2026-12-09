@@ -3,6 +3,7 @@ import "./App.css";
 import AppLayout from "./layouts/app-layout";
 import LandingPage from "./pages/LandingPage";
 import Dashboard from "./pages/Dashboard";
+import AdminPanel from "./pages/AdminPanel";
 import Auth from "./pages/Auth";
 import Url from "./pages/Url";
 import RedirectLink from "./pages/RedirectLink";
@@ -23,6 +24,10 @@ const router = createBrowserRouter([
           {
             path: "/dashboard",
             element: <Dashboard />,
+          },
+          {
+            path: "/admin",
+            element: <AdminPanel />,
           },
           {
             path: "/url/:id",

@@ -151,6 +151,23 @@ export async function deleteUrl(shortCode) {
   }
 }
 
+export async function getAdminStats() {
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/api/v1/admin/stats`, {
+      headers: { Authorization: `Bearer ${getAccessToken()}` },
+    });
+  } catch {
+    throw new Error("Could not reach the server. Try again later.");
+  }
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw toError(data, `Could not load analytics (${response.status})`);
+  }
+  return data;
+}
+
 export function getShortUrl(shortCode) {
   return `${API_BASE_URL}/api/v1/urls/${shortCode}`;
 }

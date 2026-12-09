@@ -16,7 +16,7 @@ from slowapi.errors import RateLimitExceeded
 from sqlmodel import Session
 
 from database import create_db_and_tables, engine
-from routers import auth, urls
+from routers import admin, auth, urls
 from routers.auth import limiter
 
 cors_origins = [
@@ -71,6 +71,7 @@ app.add_middleware(
 prefix: str = "/api/v1"
 app.include_router(auth.router, prefix=prefix)
 app.include_router(urls.router, prefix=prefix)
+app.include_router(admin.router, prefix=prefix)
 
 
 @app.get("/health")

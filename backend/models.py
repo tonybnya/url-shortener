@@ -5,6 +5,7 @@ Author      : @tonybnya
 """
 
 from datetime import UTC, datetime
+from os import getenv
 from uuid import UUID, uuid4
 
 from sqlalchemy import CheckConstraint, Index, text
@@ -29,6 +30,17 @@ class User(SQLModel, table=True):
     updated_at: datetime = Field(
         default_factory=lambda: datetime.now(UTC), nullable=False
     )
+
+    @property
+    def is_admin(self) -> bool:
+        # Admins are named by the ADMIN_USERNAME env var (comma-separated),
+        # so no role column or migration is needed.
+        admins = {
+            name.strip()
+            for name in getenv("ADMIN_USERNAME", "").split(",")
+            if name.strip()
+        }
+        return self.username in admins
 
 
 class Url(SQLModel, table=True):
