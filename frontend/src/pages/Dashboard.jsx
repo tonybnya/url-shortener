@@ -103,13 +103,13 @@ const Dashboard = () => {
 
     setCreating(true);
     try {
-      const created = await createUrl({
+      const { url: created, reused } = await createUrl({
         long_url: longUrl.trim(),
         title: title.trim() || undefined,
         custom_alias: alias.trim() || undefined,
         expires_at: expires ? expires.toISOString() : undefined,
       });
-      toast.success("Link shortened", {
+      toast.success(reused ? "Link already exists" : "Link shortened", {
         description: getShortUrl(created.short_code),
       });
       setLongUrl("");

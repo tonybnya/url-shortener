@@ -11,7 +11,7 @@ from hashlib import sha256
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, Response, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
@@ -38,18 +38,12 @@ def long_url_cache_key(user_id: UUID, long_url: str) -> str:
     return f"url:{user_id}:{hash_long_url(long_url)}"
 
 
-def is_standard(url: Url) -> bool:
-    return not url.is_custom_alias and url.expires_at is None
-
-
-def find_standard_url(session: Session, user_id: UUID, url_hash: str) -> Url | None:
+def find_user_url(session: Session, user_id: UUID, url_hash: str) -> Url | None:
     return session.scalars(
         select(Url)
         .where(
             col(Url.user_id) == user_id,
             col(Url.url_hash) == url_hash,
-            col(Url.is_custom_alias).is_(False),
-            col(Url.expires_at).is_(None),
         )
         .order_by(col(Url.created_at).desc())
     ).first()
@@ -89,32 +83,39 @@ def purge_expired_urls(session: Session, user_id: UUID | None = None) -> int:
 
 
 @router.post("", response_model=UrlRead, status_code=status.HTTP_201_CREATED)
-def create_url(url_data: UrlCreate, user: CurrentUser, session: SessionDep) -> Url:
+def create_url(
+    url_data: UrlCreate,
+    user: CurrentUser,
+    session: SessionDep,
+    response: Response,
+) -> Url:
     custom_alias = url_data.custom_alias
     long_url = str(url_data.long_url)
     url_hash = hash_long_url(long_url)
     cache_key = long_url_cache_key(user.user_id, long_url)
 
-    # Dedupe per user: re-submitting the same long URL returns the existing
-    # standard short code. Skipped for custom aliases and expiring URLs, which
-    # are explicit new rows. The partial unique index on (user_id, url_hash)
-    # guarantees one standard row; Redis is only a shortcut.
-    if custom_alias is None and url_data.expires_at is None:
-        cached_code = get_cached(cache_key)
-        if cached_code is not None:
-            cached_url = session.get(Url, cached_code)
-            if (
-                cached_url is not None
-                and cached_url.user_id == user.user_id
-                and cached_url.long_url == long_url
-                and is_standard(cached_url)
-            ):
-                return apply_title(session, cached_url, url_data.title)
+    # One row per user per destination: re-submitting a known long URL returns
+    # the existing short code (200) instead of minting another one, whatever
+    # alias or expiry is requested. Expired rows are purged first so they do
+    # not block a fresh code. Redis is only a shortcut.
+    purge_expired_urls(session, user_id=user.user_id)
 
-        existing_url = find_standard_url(session, user.user_id, url_hash)
-        if existing_url is not None:
-            set_cached(cache_key, existing_url.short_code, LONG_URL_CACHE_TTL_SECONDS)
-            return apply_title(session, existing_url, url_data.title)
+    cached_code = get_cached(cache_key)
+    if cached_code is not None:
+        cached_url = session.get(Url, cached_code)
+        if (
+            cached_url is not None
+            and cached_url.user_id == user.user_id
+            and cached_url.long_url == long_url
+        ):
+            response.status_code = status.HTTP_200_OK
+            return apply_title(session, cached_url, url_data.title)
+
+    existing_url = find_user_url(session, user.user_id, url_hash)
+    if existing_url is not None:
+        set_cached(cache_key, existing_url.short_code, LONG_URL_CACHE_TTL_SECONDS)
+        response.status_code = status.HTTP_200_OK
+        return apply_title(session, existing_url, url_data.title)
 
     attempts = 1 if custom_alias else MAX_CODE_ATTEMPTS
 
@@ -133,16 +134,15 @@ def create_url(url_data: UrlCreate, user: CurrentUser, session: SessionDep) -> U
             session.commit()
         except IntegrityError:
             session.rollback()
-            # A concurrent standard create won the race: the partial unique
-            # index rejected this row, so return the winner instead of 409.
-            if custom_alias is None and url_data.expires_at is None:
-                existing_url = find_standard_url(session, user.user_id, url_hash)
-                if existing_url is not None:
-                    return apply_title(session, existing_url, url_data.title)
+            # A concurrent create won the race: the partial unique index
+            # rejected this row, so return the winner instead of 409.
+            existing_url = find_user_url(session, user.user_id, url_hash)
+            if existing_url is not None:
+                response.status_code = status.HTTP_200_OK
+                return apply_title(session, existing_url, url_data.title)
             continue
         session.refresh(url)
-        if is_standard(url):
-            set_cached(cache_key, url.short_code, LONG_URL_CACHE_TTL_SECONDS)
+        set_cached(cache_key, url.short_code, LONG_URL_CACHE_TTL_SECONDS)
         return url
 
     raise HTTPException(

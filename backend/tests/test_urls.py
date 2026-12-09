@@ -94,7 +94,15 @@ def test_custom_alias_is_used_and_unique(client):
     assert response.json()["short_code"] == "promo1"
     assert response.json()["is_custom_alias"] is True
 
-    assert create_url(client, headers, custom_alias="promo1").status_code == 409
+    assert (
+        create_url(
+            client,
+            headers,
+            long_url="https://example.com/another-page",
+            custom_alias="promo1",
+        ).status_code
+        == 409
+    )
 
 
 def test_expired_url_returns_404(client):
@@ -166,7 +174,9 @@ def test_list_purges_expired_rows(client):
     expired_code = create_url(client, headers, expires_at=expires_at).json()[
         "short_code"
     ]
-    live_code = create_url(client, headers).json()["short_code"]
+    live_code = create_url(
+        client, headers, long_url="https://example.com/live-page"
+    ).json()["short_code"]
 
     with Session(engine) as session:
         url = session.get(Url, expired_code)
@@ -230,7 +240,7 @@ def test_create_same_long_url_twice_returns_same_short_code(client, monkeypatch)
     second = create_url(client, headers)
 
     assert first.status_code == 201
-    assert second.status_code == 201
+    assert second.status_code == 200
     assert second.json()["short_code"] == first.json()["short_code"]
     assert len(store) == 1
 
@@ -243,7 +253,7 @@ def test_repeat_standard_submission_updates_title(client):
     first = create_url(client, headers, title="Old title")
     second = create_url(client, headers, title="New title")
 
-    assert second.status_code == 201
+    assert second.status_code == 200
     assert second.json()["short_code"] == first.json()["short_code"]
     assert second.json()["title"] == "New title"
 
@@ -252,33 +262,61 @@ def test_repeat_standard_submission_updates_title(client):
     assert listed.json()["items"][0]["title"] == "New title"
 
 
-def test_plain_create_after_custom_alias_gets_own_standard_code(client):
+def test_plain_create_after_custom_alias_reuses_the_alias(client):
     headers = auth_headers(client)
     alias = create_url(client, headers, custom_alias="promo1")
 
     plain = create_url(client, headers)
 
-    assert plain.status_code == 201
-    assert plain.json()["short_code"] != alias.json()["short_code"]
-    assert plain.json()["is_custom_alias"] is False
+    assert plain.status_code == 200
+    assert plain.json()["short_code"] == alias.json()["short_code"]
+    assert plain.json()["is_custom_alias"] is True
 
 
-def test_alias_and_expiring_duplicates_are_separate_rows(client):
+def test_alias_and_expiry_requests_reuse_the_existing_code(client):
     headers = auth_headers(client)
     standard = create_url(client, headers)
     expires_at = (datetime.now(UTC) + timedelta(days=1)).isoformat()
     expiring = create_url(client, headers, expires_at=expires_at)
     alias = create_url(client, headers, custom_alias="promo1")
 
-    codes = {
-        standard.json()["short_code"],
-        expiring.json()["short_code"],
-        alias.json()["short_code"],
-    }
-    assert len(codes) == 3
+    code = standard.json()["short_code"]
+    assert expiring.status_code == 200
+    assert alias.status_code == 200
+    assert {expiring.json()["short_code"], alias.json()["short_code"]} == {code}
+    assert expiring.json()["expires_at"] is None
 
     listed = client.get(f"{BASE}/urls", headers=headers)
-    assert listed.json()["total"] == 3
+    assert listed.json()["total"] == 1
+    assert client.get(f"{BASE}/urls/promo1", follow_redirects=False).status_code == 404
+
+
+def test_expired_link_does_not_block_a_new_code(client):
+    from uuid import UUID
+
+    from sqlmodel import Session
+
+    from database import engine
+    from models import Url
+
+    headers = auth_headers(client)
+    first = create_url(client, headers).json()
+
+    with Session(engine) as session:
+        url = session.get(Url, first["short_code"])
+        url.expires_at = datetime.now(UTC) - timedelta(minutes=1)
+        session.commit()
+
+    second = create_url(client, headers)
+
+    assert second.status_code == 201
+    assert second.json()["short_code"] != first["short_code"]
+
+    with Session(engine) as session:
+        assert session.get(Url, first["short_code"]) is None
+        assert session.get(Url, second.json()["short_code"]).user_id == UUID(
+            first["user_id"]
+        )
 
 
 def test_standard_duplicate_row_violates_unique_constraint(client):

@@ -118,7 +118,8 @@ export async function createUrl({ long_url, title, custom_alias, expires_at }) {
   if (!response.ok) {
     throw toError(data, `Could not create the link (${response.status})`);
   }
-  return data;
+  // 201 means a new code was minted; 200 means the long url already had one.
+  return { url: data, reused: response.status === 200 };
 }
 
 export function getShortUrl(shortCode) {
