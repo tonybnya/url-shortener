@@ -12,7 +12,7 @@ from faker import Faker
 from sqlmodel import Session, select
 
 from database import create_db_and_tables, engine
-from models import Url, User
+from models import DeletedUrl, Url, User
 from routers.urls import generate_short_code, hash_long_url
 from security import hash_password
 
@@ -46,12 +46,13 @@ def unique_short_code(used: set[str]) -> str:
             return short_code
 
 
-def seed(num_users: int, urls_per_user: int) -> None:
+def seed(num_users: int = 0, urls_per_user: int = 0, num_deleted: int = 0) -> None:
     create_db_and_tables()
     fake = Faker()
 
     with Session(engine) as session:
-        usernames = set(session.scalars(select(User.username)).all())
+        existing_usernames = list(session.scalars(select(User.username)).all())
+        usernames = set(existing_usernames)
         short_codes = set(session.scalars(select(Url.short_code)).all())
 
         # Backdate users over roughly the last 170 days so account ages,
@@ -119,9 +120,49 @@ def seed(num_users: int, urls_per_user: int) -> None:
                     )
                 )
 
+        # Deleted-url snapshots, attributed round-robin to existing and
+        # newly seeded users. Same variation cycles as live URLs, with
+        # url_created_at backdated up to ~150 days and deleted_at between
+        # creation and now (capped), so admin deleted stats look realistic.
+        username_pool = existing_usernames + [user.username for user in users]
+        if num_deleted and not username_pool:
+            username_pool = [unique_username(fake, usernames)]
+        for index in range(num_deleted):
+            url_created_at = now - timedelta(
+                days=(index * 37) % 150 + index % 3,
+                hours=(index * 5) % 24,
+            )
+            deleted_at = min(
+                url_created_at + timedelta(days=(index * 19) % 90, hours=index % 24),
+                now,
+            )
+            session.add(
+                DeletedUrl(
+                    short_code=unique_short_code(short_codes),
+                    long_url=f"{fake.url().rstrip('/')}/deleted-{index}",
+                    title=fake.catch_phrase() if index % 3 != 2 else None,
+                    username=username_pool[index % len(username_pool)],
+                    was_custom_alias=index % 4 == 3,
+                    expires_at=(
+                        deleted_at + timedelta(days=7 + index)
+                        if index % 5 == 4
+                        else None
+                    ),
+                    url_created_at=url_created_at,
+                    deleted_at=deleted_at,
+                )
+            )
+
         session.commit()
 
-    print(f"Seeded {num_users} users and {num_users * urls_per_user} URLs.")
+    if num_users:
+        deleted_note = f" and {num_deleted} deleted URLs" if num_deleted else ""
+        print(
+            f"Seeded {num_users} users and {num_users * urls_per_user} URLs"
+            f"{deleted_note}."
+        )
+    else:
+        print(f"Seeded {num_deleted} deleted URLs.")
 
 
 def list_credentials() -> None:
@@ -153,6 +194,12 @@ def main() -> None:
     parser.add_argument("--users", type=positive_int, help="number of users to create")
     parser.add_argument("--urls", type=positive_int, help="number of URLs per user")
     parser.add_argument(
+        "--del",
+        dest="num_deleted",
+        type=positive_int,
+        help="number of deleted URLs to seed",
+    )
+    parser.add_argument(
         "--list", action="store_true", help="list all users and their credentials"
     )
     parser.add_argument(
@@ -163,14 +210,18 @@ def main() -> None:
     if args.users is not None or args.urls is not None:
         if args.users is None or args.urls is None:
             parser.error("--users and --urls must be provided together")
-        seed(args.users, args.urls)
+        seed(args.users, args.urls, args.num_deleted or 0)
         list_credentials()
+    elif args.num_deleted:
+        seed(num_deleted=args.num_deleted)
     elif args.show:
         show_credentials(args.show)
     elif args.list:
         list_credentials()
     else:
-        parser.error("provide --users and --urls, --list, or --show USERNAME")
+        parser.error(
+            "provide --users and --urls, --del <num>, --list, or --show USERNAME"
+        )
 
 
 if __name__ == "__main__":

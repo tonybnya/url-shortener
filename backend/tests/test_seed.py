@@ -8,7 +8,7 @@ import pytest
 from sqlmodel import Session, select
 
 from database import engine
-from models import Url, User
+from models import DeletedUrl, Url, User
 
 
 def test_seed_creates_users_and_urls(client):
@@ -195,3 +195,64 @@ def test_seed_varies_user_and_url_timestamps(client):
     assert any(created < week_ago for created in url_created)
     assert all(created <= now for created in url_created)
     assert all(_aware(url.created_at) >= owners[url.user_id] for url in urls)
+
+
+def test_seed_del_creates_only_deleted_urls(client):
+    from seed import seed
+
+    seed(num_deleted=4)
+
+    with Session(engine) as session:
+        assert session.scalars(select(User)).all() == []
+        assert session.scalars(select(Url)).all() == []
+        deleted = session.scalars(select(DeletedUrl)).all()
+    assert len(deleted) == 4
+    assert all(d.username for d in deleted)
+
+
+def test_seed_del_creates_varied_deleted_urls(client):
+    from datetime import UTC, datetime, timedelta
+
+    from seed import seed
+
+    seed(num_users=2, urls_per_user=3, num_deleted=10)
+
+    with Session(engine) as session:
+        users = session.scalars(select(User)).all()
+        urls = session.scalars(select(Url)).all()
+        deleted = session.scalars(select(DeletedUrl)).all()
+
+    assert len(users) == 2
+    assert len(urls) == 6
+    assert len(deleted) == 10
+
+    seeded_usernames = {user.username for user in users}
+    assert {d.username for d in deleted} == seeded_usernames
+    assert any(d.was_custom_alias for d in deleted)
+    assert any(not d.was_custom_alias for d in deleted)
+    assert any(d.title is None for d in deleted)
+    assert any(d.title for d in deleted)
+    assert any(d.expires_at is not None for d in deleted)
+    assert any(d.expires_at is None for d in deleted)
+    assert len({d.short_code for d in deleted}) == 10
+
+    now = datetime.now(UTC)
+    created = [_aware(d.url_created_at) for d in deleted]
+    deleted_at = [_aware(d.deleted_at) for d in deleted]
+    assert max(deleted_at) - min(deleted_at) >= timedelta(days=30)
+    assert any(d > now - timedelta(days=7) for d in deleted_at)
+    assert any(d < now - timedelta(days=7) for d in deleted_at)
+    assert all(d >= c for d, c in zip(deleted_at, created, strict=True))
+    assert all(d <= now for d in deleted_at)
+
+
+def test_seed_del_flag_via_cli(client, monkeypatch):
+    import sys
+
+    import seed as seed_module
+
+    monkeypatch.setattr(sys, "argv", ["seed.py", "--del", "3"])
+    seed_module.main()
+
+    with Session(engine) as session:
+        assert len(session.scalars(select(DeletedUrl)).all()) == 3
