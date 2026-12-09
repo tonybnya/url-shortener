@@ -216,7 +216,7 @@ def export_user_urls(
         .order_by(col(Url.created_at).desc())
     ).all()
     rows = [UrlRead.model_validate(url).model_dump(mode="json") for url in urls]
-    stamp = datetime.now(UTC).date().isoformat()
+    stamp = datetime.now(UTC).strftime("%Y-%m-%d_%H-%M-%S")
 
     if format == "csv":
         buffer = io.StringIO()

@@ -205,5 +205,10 @@ export async function fetchExportJson(path) {
 }
 
 export function datedFilename(base, extension) {
-  return `${base}-${new Date().toISOString().slice(0, 10)}.${extension}`;
+  const stamp = new Date()
+    .toISOString()
+    .slice(0, 19)
+    .replace("T", "_")
+    .replaceAll(":", "-");
+  return `${base}-${stamp}.${extension}`;
 }

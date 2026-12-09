@@ -7,6 +7,7 @@ Author      : @tonybnya
 import csv
 import io
 import json
+import re
 from datetime import UTC, datetime, timedelta
 
 BASE = "/api/v1"
@@ -53,6 +54,10 @@ def test_user_export_csv_contains_only_own_urls(client):
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/csv")
+    assert re.search(
+        r"-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.csv",
+        response.headers["content-disposition"],
+    )
     rows = list(csv.DictReader(io.StringIO(response.text)))
     assert len(rows) == 1
     assert rows[0]["title"] == "Mine"

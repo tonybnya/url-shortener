@@ -149,7 +149,7 @@ def admin_export(
         )
 
     purge_expired_urls(session)
-    stamp = datetime.now(UTC).date().isoformat()
+    stamp = datetime.now(UTC).strftime("%Y-%m-%d_%H-%M-%S")
 
     url_rows = session.exec(
         select(Url, User.username)
