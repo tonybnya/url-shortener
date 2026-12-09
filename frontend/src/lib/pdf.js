@@ -1,24 +1,49 @@
 import { jsPDF } from "jspdf";
 import { autoTable } from "jspdf-autotable";
 
+import logoUrl from "../assets/logo.svg";
+
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+
+let logoPromise = null;
+
+// Rasterize the SVG logo once (256px PNG) for embedding in the PDF.
+function loadLogo() {
+  logoPromise ??= new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 256;
+      canvas.height = 256;
+      canvas.getContext("2d").drawImage(img, 0, 0, 256, 256);
+      resolve(canvas.toDataURL("image/png"));
+    };
+    img.onerror = reject;
+    img.src = logoUrl;
+  });
+  return logoPromise;
+}
 
 function formatDate(value) {
   return value ? dateFormat.format(new Date(value)) : "Never";
 }
 
-function baseDoc(title) {
+function baseDoc(title, logo) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
 
   doc.setFillColor(0, 0, 0);
   doc.rect(0, 0, 210, 26, "F");
+  // Black logo on a white patch, matching the site footer treatment.
+  doc.setFillColor(255, 255, 255);
+  doc.rect(14, 6, 14, 14, "F");
+  doc.addImage(logo, "PNG", 15.5, 7.5, 11, 11);
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(18);
-  doc.text("SHORTLI", 14, 12);
+  doc.text("SHORTLI", 31, 12);
   doc.setFont("courier", "normal");
   doc.setFontSize(10);
-  doc.text(title.toUpperCase(), 14, 21);
+  doc.text(title.toUpperCase(), 31, 21);
   doc.text(new Date().toISOString().slice(0, 10), 196, 21, {
     align: "right",
   });
@@ -26,13 +51,14 @@ function baseDoc(title) {
   return doc;
 }
 
-function footer(doc) {
+function footer(doc, logo) {
   return (data) => {
+    doc.addImage(logo, "PNG", 14, 286, 5, 5);
     doc.setFont("courier", "normal");
     doc.setFontSize(8);
     doc.setTextColor(130, 130, 130);
-    doc.text("Shortli export", 14, 292);
-    doc.text(`Page ${data.pageNumber}`, 196, 292, { align: "right" });
+    doc.text("Shortli export", 20.5, 290);
+    doc.text(`Page ${data.pageNumber}`, 196, 290, { align: "right" });
   };
 }
 
@@ -66,8 +92,9 @@ function capped(rows, limit = 100) {
   };
 }
 
-export function buildUserUrlsPdf(urls) {
-  const doc = baseDoc("My URLs report");
+export async function buildUserUrlsPdf(urls) {
+  const logo = await loadLogo();
+  const doc = baseDoc("My URLs report", logo);
   let y = 38;
 
   doc.setFont("courier", "normal");
@@ -79,7 +106,7 @@ export function buildUserUrlsPdf(urls) {
   const { shown, note } = capped(urls);
   autoTable(doc, {
     ...tableTheme,
-    didDrawPage: footer(doc),
+    didDrawPage: footer(doc, logo),
     startY: y,
     head: [["Code", "Title", "Long URL", "Type", "Created", "Expires"]],
     body: shown.map((url) => [
@@ -102,14 +129,15 @@ export function buildUserUrlsPdf(urls) {
   return doc;
 }
 
-export function buildAdminPdf(stats, data) {
-  const doc = baseDoc("Admin analytics report");
+export async function buildAdminPdf(stats, data) {
+  const logo = await loadLogo();
+  const doc = baseDoc("Admin analytics report", logo);
   let y = 38;
 
   y = sectionTitle(doc, "Summary", y);
   autoTable(doc, {
     ...tableTheme,
-    didDrawPage: footer(doc),
+    didDrawPage: footer(doc, logo),
     startY: y,
     head: [["Metric", "Value"]],
     body: [
@@ -130,7 +158,7 @@ export function buildAdminPdf(stats, data) {
   y = sectionTitle(doc, "Top users", y);
   autoTable(doc, {
     ...tableTheme,
-    didDrawPage: footer(doc),
+    didDrawPage: footer(doc, logo),
     startY: y,
     head: [["Username", "Urls"]],
     body: stats.top_users.map((entry) => [entry.username, entry.link_count]),
@@ -177,7 +205,7 @@ export function buildAdminPdf(stats, data) {
     const { shown, note } = capped(table.rows);
     autoTable(doc, {
       ...tableTheme,
-      didDrawPage: footer(doc),
+      didDrawPage: footer(doc, logo),
       startY: y,
       head: table.head,
       body: shown.length

@@ -204,7 +204,7 @@ const Dashboard = () => {
         const urls = await fetchExportJson(
           "/api/v1/urls/export-data?format=json",
         );
-        buildUserUrlsPdf(urls).save(filename);
+        (await buildUserUrlsPdf(urls)).save(filename);
       } else {
         await downloadExport(
           `/api/v1/urls/export-data?format=${format}`,

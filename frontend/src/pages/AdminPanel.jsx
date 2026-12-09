@@ -1,17 +1,8 @@
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Spinner } from "../components/Spinner";
-import {
-  datedFilename,
-  downloadExport,
-  fetchExportJson,
-  getAdminStats,
-  getShortUrl,
-} from "../lib/api";
-import { focusClass } from "../lib/classes";
-import { buildAdminPdf } from "../lib/pdf";
+import { getAdminStats, getShortUrl } from "../lib/api";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
@@ -70,7 +61,6 @@ const AdminPanel = () => {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [exporting, setExporting] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -95,41 +85,12 @@ const AdminPanel = () => {
     };
   }, []);
 
-  const handleExport = async (format) => {
-    setError(null);
-    setExporting(format);
-    try {
-      const filename = datedFilename(
-        format === "pdf" ? "shortli-report" : "shortli-export",
-        format,
-      );
-      if (format === "pdf") {
-        const data = await fetchExportJson(
-          "/api/v1/admin/export-data?format=json",
-        );
-        buildAdminPdf(stats, data).save(filename);
-      } else {
-        await downloadExport(
-          `/api/v1/admin/export-data?format=${format}`,
-          filename,
-        );
-      }
-      toast.success("Export downloaded", { description: filename });
-    } catch (err) {
-      setError(err.message);
-      toast.error("Could not export data", { description: err.message });
-    } finally {
-      setExporting(null);
-    }
-  };
-
   const tiles = stats
     ? [
         ["Total users", stats.total_users],
         ["Total urls", stats.total_links],
         ["Custom aliases", stats.custom_alias_links],
         ["Expiring urls", stats.expiring_links],
-        ["Expired urls", stats.expired_links_total],
         ["Urls last 7 days", stats.links_last_7_days],
         ["Users last 7 days", stats.users_last_7_days],
         ["Deleted urls", stats.deleted_links_total],
@@ -145,28 +106,6 @@ const AdminPanel = () => {
       <p className="mt-3 font-mono text-sm uppercase tracking-[0.15em]">
         All users and urls across Shortli
       </p>
-
-      <div className="mt-6 flex flex-wrap gap-2">
-        {["csv", "json", "pdf"].map((format) => (
-          <button
-            key={format}
-            type="button"
-            onClick={() => handleExport(format)}
-            disabled={exporting !== null || (format === "pdf" && !stats)}
-            aria-label={`Export all data as ${format.toUpperCase()}`}
-            className={`border-[3px] cursor-pointer border-black bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-black hover:text-white active:border-[5px] disabled:cursor-not-allowed ${focusClass}`}
-          >
-            {exporting === format ? (
-              <span className="inline-flex items-center gap-2">
-                <Spinner size={12} />
-                {format}
-              </span>
-            ) : (
-              format
-            )}
-          </button>
-        ))}
-      </div>
 
       <ErrorMessage className="mt-6">{error}</ErrorMessage>
 
