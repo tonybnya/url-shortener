@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import { toast } from "sonner";
 
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Spinner } from "../components/Spinner";
@@ -102,11 +103,14 @@ const Dashboard = () => {
 
     setCreating(true);
     try {
-      await createUrl({
+      const created = await createUrl({
         long_url: longUrl.trim(),
         title: title.trim() || undefined,
         custom_alias: alias.trim() || undefined,
         expires_at: expires ? expires.toISOString() : undefined,
+      });
+      toast.success("Link shortened", {
+        description: getShortUrl(created.short_code),
       });
       setLongUrl("");
       setTitle("");
