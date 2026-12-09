@@ -30,7 +30,7 @@ export function ProtectedRoute() {
       <section className="mx-auto max-w-md py-16">
         <p
           role="status"
-          className="flex items-center gap-3 border-[3px] border-black bg-white px-4 py-3 font-mono text-sm"
+          className="flex items-center justify-center gap-3 border-[3px] border-black bg-white px-4 py-3 font-mono text-sm"
         >
           <Spinner size={16} />
           Checking your session...

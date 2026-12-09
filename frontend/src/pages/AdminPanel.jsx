@@ -110,7 +110,7 @@ const AdminPanel = () => {
       {loading ? (
         <p
           role="status"
-          className="mt-8 flex items-center gap-3 border-[3px] border-black bg-white px-4 py-3 font-mono text-sm"
+          className="mt-8 flex items-center justify-center gap-3 border-[3px] border-black bg-white px-4 py-3 font-mono text-sm"
         >
           <Spinner size={16} />
           Loading analytics...
