@@ -80,8 +80,17 @@ export async function register({ username, password }) {
   return data;
 }
 
-export async function listUrls({ limit = 50, offset = 0 } = {}) {
+export async function listUrls({ limit = 50, offset = 0, q = "", kind = "all", expiry = "all" } = {}) {
   const params = new URLSearchParams({ limit, offset });
+  if (q.trim()) {
+    params.set("q", q.trim());
+  }
+  if (kind !== "all") {
+    params.set("kind", kind);
+  }
+  if (expiry !== "all") {
+    params.set("expiry", expiry);
+  }
   let response;
   try {
     response = await fetch(`${API_BASE_URL}/api/v1/urls?${params}`, {

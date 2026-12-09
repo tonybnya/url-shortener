@@ -51,11 +51,31 @@ const Dashboard = () => {
   const [qrCode, setQrCode] = useState(null);
   const [confirmCode, setConfirmCode] = useState(null);
   const [deletingCode, setDeletingCode] = useState(null);
+  const [searchInput, setSearchInput] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [kindFilter, setKindFilter] = useState("all");
+  const [expiryFilter, setExpiryFilter] = useState("all");
   const listTop = useRef(null);
+
+  // Debounce typing so each keystroke does not hit the API. Applying the
+  // query also resets to the first page of results.
+  useEffect(() => {
+    const id = setTimeout(() => {
+      setDebouncedQuery(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(id);
+  }, [searchInput]);
 
   useEffect(() => {
     let cancelled = false;
-    listUrls({ limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE })
+    listUrls({
+      limit: PAGE_SIZE,
+      offset: (page - 1) * PAGE_SIZE,
+      q: debouncedQuery,
+      kind: kindFilter,
+      expiry: expiryFilter,
+    })
       .then((data) => {
         if (cancelled) {
           return;
@@ -81,7 +101,7 @@ const Dashboard = () => {
     return () => {
       cancelled = true;
     };
-  }, [page, reloadKey]);
+  }, [page, reloadKey, debouncedQuery, kindFilter, expiryFilter]);
 
   const goToPage = (next) => {
     if (next === page) {
@@ -167,13 +187,25 @@ const Dashboard = () => {
 
   const totalPages = Math.ceil(total / PAGE_SIZE);
 
+  const filtersActive =
+    debouncedQuery !== "" || kindFilter !== "all" || expiryFilter !== "all";
+
+  const clearFilters = () => {
+    setSearchInput("");
+    setDebouncedQuery("");
+    setKindFilter("all");
+    setExpiryFilter("all");
+    setPage(1);
+    setLoading(true);
+  };
+
   return (
     <section className="py-10">
       <h1 className="font-display text-5xl uppercase leading-none">
         Your links.
       </h1>
       <p className="mt-3 font-mono text-sm uppercase tracking-[0.15em]">
-        {total} saved
+        {filtersActive ? `${total} matching` : `${total} saved`}
       </p>
 
       <ErrorMessage className="mt-6">{error}</ErrorMessage>
@@ -288,6 +320,88 @@ const Dashboard = () => {
         </div>
       </form>
 
+      <div className="mt-8 border-[3px] border-black bg-white p-6">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-[1fr_12rem_12rem]">
+          <div>
+            <label
+              htmlFor="search"
+              className="font-display text-sm uppercase leading-none"
+            >
+              Search
+            </label>
+            <input
+              id="search"
+              name="search"
+              type="search"
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder="Title, url, or code"
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="kindFilter"
+              className="font-display text-sm uppercase leading-none"
+            >
+              Link type
+            </label>
+            <select
+              id="kindFilter"
+              name="kindFilter"
+              value={kindFilter}
+              onChange={(event) => {
+                setKindFilter(event.target.value);
+                setPage(1);
+                setLoading(true);
+              }}
+              className={inputClass}
+            >
+              <option value="all">All links</option>
+              <option value="custom">Custom alias</option>
+              <option value="standard">Standard</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="expiryFilter"
+              className="font-display text-sm uppercase leading-none"
+            >
+              Expiry
+            </label>
+            <select
+              id="expiryFilter"
+              name="expiryFilter"
+              value={expiryFilter}
+              onChange={(event) => {
+                setExpiryFilter(event.target.value);
+                setPage(1);
+                setLoading(true);
+              }}
+              className={inputClass}
+            >
+              <option value="all">Any expiry</option>
+              <option value="never">Never expires</option>
+              <option value="expiring">Has expiry</option>
+            </select>
+          </div>
+        </div>
+
+        {filtersActive && (
+          <div className="mt-4 flex justify-end">
+            <button
+              type="button"
+              onClick={clearFilters}
+              className={`border-[3px] cursor-pointer border-black bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-black hover:text-white active:border-[5px] ${focusClass}`}
+            >
+              Clear search and filters
+            </button>
+          </div>
+        )}
+      </div>
+
       <div
         ref={listTop}
         className="mt-12 flex scroll-mt-24 items-end justify-between gap-4 border-b-[3px] border-black pb-3"
@@ -307,7 +421,9 @@ const Dashboard = () => {
         </p>
       ) : urls.length === 0 ? (
         <p className="mt-6 border-[3px] border-black bg-white p-6 font-mono text-sm">
-          Nothing here yet. Paste a url above and it will show up in this list.
+          {filtersActive
+            ? "No links match your search or filters. Clear them above to see everything."
+            : "Nothing here yet. Paste a url above and it will show up in this list."}
         </p>
       ) : (
         <ul className="mt-6 border-[3px] border-black bg-white">

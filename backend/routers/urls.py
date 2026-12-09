@@ -8,12 +8,12 @@ import secrets
 import string
 from datetime import UTC, datetime
 from hashlib import sha256
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from fastapi.responses import RedirectResponse
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
@@ -156,20 +156,40 @@ def list_urls(
     session: SessionDep,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
+    q: str = "",
+    kind: Annotated[Literal["all", "custom", "standard"], Query()] = "all",
+    expiry: Annotated[Literal["all", "never", "expiring"], Query()] = "all",
 ) -> UrlPage:
     purge_expired_urls(session, user_id=user.user_id)
-    total = (
-        session.scalar(
-            select(func.count())
-            .select_from(Url)
-            .where(col(Url.user_id) == user.user_id)
+
+    conditions = [col(Url.user_id) == user.user_id]
+    query = q.strip()
+    if query:
+        escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{escaped}%"
+        conditions.append(
+            or_(
+                col(Url.title).ilike(pattern, escape="\\"),
+                col(Url.long_url).ilike(pattern, escape="\\"),
+                col(Url.short_code).ilike(pattern, escape="\\"),
+            )
         )
-        or 0
+    if kind == "custom":
+        conditions.append(col(Url.is_custom_alias).is_(True))
+    elif kind == "standard":
+        conditions.append(col(Url.is_custom_alias).is_(False))
+    if expiry == "never":
+        conditions.append(col(Url.expires_at).is_(None))
+    elif expiry == "expiring":
+        conditions.append(col(Url.expires_at).is_not(None))
+
+    total = (
+        session.scalar(select(func.count()).select_from(Url).where(*conditions)) or 0
     )
     items = list(
         session.scalars(
             select(Url)
-            .where(Url.user_id == user.user_id)
+            .where(*conditions)
             .order_by(col(Url.created_at).desc())
             .offset(offset)
             .limit(limit)

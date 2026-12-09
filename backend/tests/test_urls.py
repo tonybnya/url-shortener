@@ -441,3 +441,109 @@ def test_delete_evicts_cache_so_same_long_url_can_be_recreated(client, monkeypat
     recreated = create_url(client, headers)
     assert recreated.status_code == 201
     assert client.get(f"{BASE}/urls", headers=headers).json()["total"] == 1
+
+
+def test_search_matches_title_case_insensitively(client):
+    headers = auth_headers(client)
+    create_url(client, headers, title="Summer Sale", long_url="https://example.com/a")
+    create_url(client, headers, title="Winter Party", long_url="https://example.com/b")
+
+    result = client.get(f"{BASE}/urls", params={"q": "summer"}, headers=headers).json()
+
+    assert result["total"] == 1
+    assert result["items"][0]["title"] == "Summer Sale"
+
+
+def test_search_matches_long_url(client):
+    headers = auth_headers(client)
+    create_url(client, headers, long_url="https://example.com/blue-widget")
+    create_url(client, headers, long_url="https://example.com/red-widget")
+
+    result = client.get(f"{BASE}/urls", params={"q": "blue"}, headers=headers).json()
+
+    assert result["total"] == 1
+    assert result["items"][0]["long_url"] == "https://example.com/blue-widget"
+
+
+def test_search_matches_short_code(client):
+    headers = auth_headers(client)
+    code = create_url(client, headers).json()["short_code"]
+    create_url(client, headers, long_url="https://example.com/other")
+
+    result = client.get(f"{BASE}/urls", params={"q": code}, headers=headers).json()
+
+    assert result["total"] == 1
+    assert result["items"][0]["short_code"] == code
+
+
+def test_search_without_matches_returns_zero(client):
+    headers = auth_headers(client)
+    create_url(client, headers, title="Present")
+
+    result = client.get(f"{BASE}/urls", params={"q": "absent"}, headers=headers).json()
+
+    assert result == {"items": [], "total": 0}
+
+
+def test_filter_by_kind_custom_and_standard(client):
+    headers = auth_headers(client)
+    create_url(client, headers, custom_alias="promo1")
+    create_url(client, headers, long_url="https://example.com/plain")
+
+    custom = client.get(
+        f"{BASE}/urls", params={"kind": "custom"}, headers=headers
+    ).json()
+    standard = client.get(
+        f"{BASE}/urls", params={"kind": "standard"}, headers=headers
+    ).json()
+
+    assert custom["total"] == 1
+    assert custom["items"][0]["is_custom_alias"] is True
+    assert standard["total"] == 1
+    assert standard["items"][0]["is_custom_alias"] is False
+
+
+def test_filter_by_expiry(client):
+    headers = auth_headers(client)
+    expires_at = (datetime.now(UTC) + timedelta(days=1)).isoformat()
+    create_url(client, headers, expires_at=expires_at)
+    create_url(client, headers, long_url="https://example.com/forever")
+
+    expiring = client.get(
+        f"{BASE}/urls", params={"expiry": "expiring"}, headers=headers
+    ).json()
+    never = client.get(
+        f"{BASE}/urls", params={"expiry": "never"}, headers=headers
+    ).json()
+
+    assert expiring["total"] == 1
+    assert expiring["items"][0]["expires_at"] is not None
+    assert never["total"] == 1
+    assert never["items"][0]["expires_at"] is None
+
+
+def test_search_and_filters_combine_with_pagination(client):
+    headers = auth_headers(client)
+    for index in range(3):
+        create_url(
+            client,
+            headers,
+            title=f"Trip {index}",
+            long_url=f"https://example.com/trip-{index}",
+        )
+    create_url(client, headers, title="Trip alias", custom_alias="trip99")
+
+    result = client.get(
+        f"{BASE}/urls",
+        params={"q": "trip", "limit": 2, "offset": 2},
+        headers=headers,
+    ).json()
+
+    assert result["total"] == 4
+    assert len(result["items"]) == 2
+
+    custom = client.get(
+        f"{BASE}/urls", params={"q": "trip", "kind": "custom"}, headers=headers
+    ).json()
+    assert custom["total"] == 1
+    assert custom["items"][0]["short_code"] == "trip99"
