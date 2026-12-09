@@ -3,6 +3,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { ErrorMessage } from "../components/ErrorMessage";
 import { Spinner } from "../components/Spinner";
 import { login, register, saveAccessToken } from "../lib/api";
 import { focusClass, primaryButtonClass, inputClass } from "../lib/classes";
@@ -104,14 +105,7 @@ const Auth = () => {
         onSubmit={handleSubmit}
         className="mt-6 border-[3px] border-black bg-white p-6"
       >
-        {error && (
-          <p
-            role="alert"
-            className="mb-6 border-[3px] border-[#FF0000] px-4 py-3 font-mono text-sm text-[#FF0000]"
-          >
-            {error}
-          </p>
-        )}
+        <ErrorMessage className="mb-6">{error}</ErrorMessage>
 
         <div>
           <label
