@@ -1,11 +1,17 @@
 import { Tick02Icon, ViewIcon, ViewOffIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Spinner } from "../components/Spinner";
-import { login, register, saveAccessToken } from "../lib/api";
+import {
+  getAccessToken,
+  getCurrentUser,
+  login,
+  register,
+  saveAccessToken,
+} from "../lib/api";
 import { focusClass, primaryButtonClass, inputClass } from "../lib/classes";
 
 const Auth = () => {
@@ -19,6 +25,22 @@ const Auth = () => {
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // Already signed in (valid token): /auth is not a page for them.
+  useEffect(() => {
+    if (!getAccessToken()) {
+      return;
+    }
+    let cancelled = false;
+    getCurrentUser().then((me) => {
+      if (!cancelled && me) {
+        navigate("/dashboard", { replace: true });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [navigate]);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
