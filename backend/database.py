@@ -27,14 +27,10 @@ if database_url:
         parsed_url = parsed_url.set(drivername="postgresql+psycopg")
     engine_url: str | URL = parsed_url
 else:
-    engine_url = URL.create(
-        drivername="postgresql+psycopg",
-        username=os.environ["DB_USERNAME"],
-        password=os.environ["DB_PASSWORD"],
-        host=os.environ["DB_HOST"],
-        port=int(os.environ["DB_PORT"]),
-        database=os.environ["DB_NAME"],
-    )
+    # No DATABASE_URL means local/dev use: a SQLite file next to this module.
+    # Any hosted deploy must set DATABASE_URL (e.g. Neon); the container
+    # filesystem is ephemeral, so SQLite there loses data on redeploy.
+    engine_url = f"sqlite+pysqlite:///{Path(__file__).resolve().parent / 'database.db'}"
 
 is_sqlite = str(engine_url).startswith("sqlite")
 
