@@ -4,7 +4,16 @@ import { toast } from "sonner";
 
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Spinner } from "../components/Spinner";
-import { createUrl, deleteUrl, getShortUrl, listUrls } from "../lib/api";
+import {
+  createUrl,
+  datedFilename,
+  deleteUrl,
+  downloadExport,
+  fetchExportJson,
+  getShortUrl,
+  listUrls,
+} from "../lib/api";
+import { buildUserUrlsPdf } from "../lib/pdf";
 import { focusClass, inputClass, primaryButtonClass } from "../lib/classes";
 
 const PAGE_SIZE = 5;
@@ -51,6 +60,7 @@ const Dashboard = () => {
   const [qrCode, setQrCode] = useState(null);
   const [confirmCode, setConfirmCode] = useState(null);
   const [deletingCode, setDeletingCode] = useState(null);
+  const [exporting, setExporting] = useState(null);
   const [searchInput, setSearchInput] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [kindFilter, setKindFilter] = useState("all");
@@ -182,6 +192,31 @@ const Dashboard = () => {
       toast.error("Could not delete the url", { description: err.message });
     } finally {
       setDeletingCode(null);
+    }
+  };
+
+  const handleExport = async (format) => {
+    setError(null);
+    setExporting(format);
+    try {
+      const filename = datedFilename("my-urls", format);
+      if (format === "pdf") {
+        const urls = await fetchExportJson(
+          "/api/v1/urls/export-data?format=json",
+        );
+        buildUserUrlsPdf(urls).save(filename);
+      } else {
+        await downloadExport(
+          `/api/v1/urls/export-data?format=${format}`,
+          filename,
+        );
+      }
+      toast.success("Export downloaded", { description: filename });
+    } catch (err) {
+      setError(err.message);
+      toast.error("Could not export your urls", { description: err.message });
+    } finally {
+      setExporting(null);
     }
   };
 
@@ -409,6 +444,27 @@ const Dashboard = () => {
         <h2 className="font-display text-2xl uppercase leading-none">
           Saved urls
         </h2>
+        <div className="flex flex-wrap justify-end gap-2">
+          {["csv", "json", "pdf"].map((format) => (
+            <button
+              key={format}
+              type="button"
+              onClick={() => handleExport(format)}
+              disabled={exporting !== null}
+              aria-label={`Export your urls as ${format.toUpperCase()}`}
+              className={`border-[3px] cursor-pointer border-black bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-black hover:text-white active:border-[5px] disabled:cursor-not-allowed ${focusClass}`}
+            >
+              {exporting === format ? (
+                <span className="inline-flex items-center gap-2">
+                  <Spinner size={12} />
+                  {format}
+                </span>
+              ) : (
+                format
+              )}
+            </button>
+          ))}
+        </div>
       </div>
 
       {loading ? (

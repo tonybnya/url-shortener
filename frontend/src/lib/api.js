@@ -171,3 +171,39 @@ export async function getAdminStats() {
 export function getShortUrl(shortCode) {
   return `${API_BASE_URL}/api/v1/urls/${shortCode}`;
 }
+
+async function fetchExport(path) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      headers: { Authorization: `Bearer ${getAccessToken()}` },
+    });
+  } catch {
+    throw new Error("Could not reach the server. Try again later.");
+  }
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw toError(data, `Export failed (${response.status})`);
+  }
+  return response;
+}
+
+export async function downloadExport(path, filename) {
+  const response = await fetchExport(path);
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+export async function fetchExportJson(path) {
+  const response = await fetchExport(path);
+  return response.json();
+}
+
+export function datedFilename(base, extension) {
+  return `${base}-${new Date().toISOString().slice(0, 10)}.${extension}`;
+}
