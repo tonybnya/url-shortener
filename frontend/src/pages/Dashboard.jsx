@@ -1,3 +1,16 @@
+import {
+  Cancel01Icon,
+  Copy01Icon,
+  CopyCheckIcon,
+  Csv01Icon,
+  Delete01Icon,
+  FileBracesIcon,
+  Pdf01Icon,
+  QrCode01Icon,
+  Share01Icon,
+  Tick02Icon,
+} from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
@@ -16,6 +29,14 @@ import {
 import { focusClass, inputClass, primaryButtonClass } from "../lib/classes";
 
 const PAGE_SIZE = 5;
+
+const iconButtonClass = `inline-flex shrink-0 cursor-pointer items-center border-[3px] border-black px-3 py-2 active:border-[5px] ${focusClass}`;
+
+const exportIcons = {
+  csv: Csv01Icon,
+  json: FileBracesIcon,
+  pdf: Pdf01Icon,
+};
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const dateTimeFormat = new Intl.DateTimeFormat(undefined, {
@@ -164,6 +185,34 @@ const Dashboard = () => {
       setTimeout(() => {
         setCopiedCode((current) => (current === shortCode ? null : current));
       }, 2000);
+    } catch {
+      setError(
+        "Could not copy the url. Copy it from the address bar instead.",
+      );
+    }
+  };
+
+  const handleShare = async (url) => {
+    const shortUrl = getShortUrl(url.short_code);
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: url.title || shortUrl,
+          text: url.title || shortUrl,
+          url: shortUrl,
+        });
+        return;
+      } catch (err) {
+        if (err?.name === "AbortError") {
+          return;
+        }
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(shortUrl);
+      toast.success("Url copied", {
+        description: "Share it anywhere. " + shortUrl,
+      });
     } catch {
       setError(
         "Could not copy the url. Copy it from the address bar instead.",
@@ -452,15 +501,17 @@ const Dashboard = () => {
               onClick={() => handleExport(format)}
               disabled={exporting !== null}
               aria-label={`Export your urls as ${format.toUpperCase()}`}
-              className={`border-[3px] cursor-pointer border-black bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-black hover:text-white active:border-[5px] disabled:cursor-not-allowed ${focusClass}`}
+              className={`${iconButtonClass} bg-white hover:bg-black hover:text-white disabled:cursor-not-allowed`}
             >
               {exporting === format ? (
-                <span className="inline-flex items-center gap-2">
-                  <Spinner size={12} />
-                  {format}
-                </span>
+                <Spinner size={14} />
               ) : (
-                format
+                <HugeiconsIcon
+                  icon={exportIcons[format]}
+                  size={16}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
               )}
             </button>
           ))}
@@ -530,6 +581,20 @@ const Dashboard = () => {
                 <div className="flex w-full shrink-0 flex-wrap justify-end gap-2 sm:w-auto">
                   <button
                     type="button"
+                    onClick={() => handleShare(url)}
+                    aria-label={`Share ${url.title || url.short_code}`}
+                    className={`${iconButtonClass} bg-white hover:bg-black hover:text-white`}
+                  >
+                    <HugeiconsIcon
+                      icon={Share01Icon}
+                      size={16}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() =>
                       setQrCode(
                         qrCode === url.short_code ? null : url.short_code,
@@ -538,52 +603,75 @@ const Dashboard = () => {
                     aria-expanded={qrCode === url.short_code}
                     aria-controls={`qr-${url.short_code}`}
                     aria-label={`${qrCode === url.short_code ? "Hide" : "Show"} QR code for ${url.title || url.short_code}`}
-                    className={`border-[3px] border-black cursor-pointer px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] active:border-[5px] ${focusClass} ${
+                    className={`${iconButtonClass} ${
                       qrCode === url.short_code
                         ? "bg-black text-white"
                         : "bg-white hover:bg-black hover:text-white"
                     }`}
                   >
-                    QR
+                    <HugeiconsIcon
+                      icon={QrCode01Icon}
+                      size={16}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
                   </button>
 
                   <button
                     type="button"
                     onClick={() => handleCopy(url.short_code)}
-                    aria-label={`Copy short url for ${url.title || url.short_code}`}
-                    className={`border-[3px] cursor-pointer border-black bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-black hover:text-white active:border-[5px] ${focusClass}`}
+                    aria-label={`${copiedCode === url.short_code ? "Copied" : "Copy short url"} for ${url.title || url.short_code}`}
+                    className={`${iconButtonClass} ${
+                      copiedCode === url.short_code
+                        ? "bg-black text-white"
+                        : "bg-white hover:bg-black hover:text-white"
+                    }`}
                   >
-                    {copiedCode === url.short_code ? "Copied" : "Copy"}
+                    <HugeiconsIcon
+                      icon={
+                        copiedCode === url.short_code
+                          ? CopyCheckIcon
+                          : Copy01Icon
+                      }
+                      size={16}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
                   </button>
 
                   {confirmCode === url.short_code ? (
                     <>
-                      <span className="self-center font-mono text-xs uppercase tracking-[0.15em]">
-                        Delete?
-                      </span>
                       <button
                         type="button"
                         onClick={() => handleDelete(url.short_code)}
                         disabled={deletingCode === url.short_code}
                         aria-label={`Confirm delete ${url.title || url.short_code}`}
-                        className={`border-[3px] shrink-0 cursor-pointer border-black bg-black px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] text-white hover:bg-white hover:text-black active:border-[5px] disabled:cursor-not-allowed ${focusClass}`}
+                        className={`${iconButtonClass} bg-black text-white hover:bg-white hover:text-black disabled:cursor-not-allowed`}
                       >
                         {deletingCode === url.short_code ? (
-                          <span className="inline-flex items-center gap-2">
-                            <Spinner size={14} />
-                            Deleting...
-                          </span>
+                          <Spinner size={16} />
                         ) : (
-                          "Yes, delete"
+                          <HugeiconsIcon
+                            icon={Tick02Icon}
+                            size={16}
+                            strokeWidth={2}
+                            aria-hidden="true"
+                          />
                         )}
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmCode(null)}
                         disabled={deletingCode === url.short_code}
-                        className={`border-[3px] shrink-0 cursor-pointer border-black bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-black hover:text-white active:border-[5px] disabled:cursor-not-allowed ${focusClass}`}
+                        aria-label={`Cancel delete ${url.title || url.short_code}`}
+                        className={`${iconButtonClass} bg-white hover:bg-black hover:text-white disabled:cursor-not-allowed`}
                       >
-                        Cancel
+                        <HugeiconsIcon
+                          icon={Cancel01Icon}
+                          size={16}
+                          strokeWidth={2}
+                          aria-hidden="true"
+                        />
                       </button>
                     </>
                   ) : (
@@ -591,9 +679,14 @@ const Dashboard = () => {
                       type="button"
                       onClick={() => setConfirmCode(url.short_code)}
                       aria-label={`Delete ${url.title || url.short_code}`}
-                      className={`border-[3px] shrink-0 cursor-pointer border-black bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-black hover:text-white active:border-[5px] ${focusClass}`}
+                      className={`${iconButtonClass} bg-white hover:bg-[#FF0000] hover:text-white`}
                     >
-                      Delete
+                      <HugeiconsIcon
+                        icon={Delete01Icon}
+                        size={16}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
                     </button>
                   )}
                 </div>

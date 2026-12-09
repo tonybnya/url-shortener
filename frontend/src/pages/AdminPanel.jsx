@@ -1,3 +1,5 @@
+import { Csv01Icon, FileBracesIcon, Pdf01Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -13,6 +15,12 @@ import {
 import { focusClass } from "../lib/classes";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+
+const exportIcons = {
+  csv: Csv01Icon,
+  json: FileBracesIcon,
+  pdf: Pdf01Icon,
+};
 
 function DayChart({ title, data }) {
   const max = Math.max(1, ...data.map((day) => day.count));
@@ -154,15 +162,17 @@ const AdminPanel = () => {
             onClick={() => handleExport(format)}
             disabled={exporting !== null || (format === "pdf" && !stats)}
             aria-label={`Export all data as ${format.toUpperCase()}`}
-            className={`border-[3px] cursor-pointer border-black bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-black hover:text-white active:border-[5px] disabled:cursor-not-allowed ${focusClass}`}
+            className={`inline-flex shrink-0 cursor-pointer items-center border-[3px] border-black bg-white px-3 py-2 hover:bg-black hover:text-white active:border-[5px] disabled:cursor-not-allowed ${focusClass}`}
           >
             {exporting === format ? (
-              <span className="inline-flex items-center gap-2">
-                <Spinner size={12} />
-                {format}
-              </span>
+              <Spinner size={14} />
             ) : (
-              format
+              <HugeiconsIcon
+                icon={exportIcons[format]}
+                size={16}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
             )}
           </button>
         ))}

@@ -1,3 +1,5 @@
+import { ArrowUp01Icon, CopyrightIcon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import { Link } from "react-router-dom";
 
 import logoUrl from "../assets/logo.svg";
@@ -50,12 +52,28 @@ export function Footer() {
         </div>
 
         <div className="flex flex-col gap-3 border-t-[3px] border-white py-4 font-mono text-xs sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} SHORTLI</p>
+          <p className="inline-flex items-center gap-1.5">
+            <HugeiconsIcon
+              icon={CopyrightIcon}
+              size={14}
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+            <span>
+              {new Date().getFullYear()} SHORTLI
+            </span>
+          </p>
           <a
             href="#top"
-            className="w-fit px-2 py-1 uppercase hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0000FF]"
+            aria-label="Back to top"
+            className="inline-flex w-fit items-center px-2 py-1 uppercase hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0000FF]"
           >
-            Back to top
+            <HugeiconsIcon
+              icon={ArrowUp01Icon}
+              size={18}
+              strokeWidth={2}
+              aria-hidden="true"
+            />
           </a>
         </div>
       </div>
