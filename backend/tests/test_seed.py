@@ -26,7 +26,7 @@ def test_seed_creates_users_and_urls(client):
     assert all(len(url.short_code) == 6 for url in urls)
 
 
-def test_seed_creates_urls_with_titles(client):
+def test_seed_creates_urls_with_and_without_titles(client):
     from seed import seed
 
     seed(num_users=2, urls_per_user=3)
@@ -35,8 +35,48 @@ def test_seed_creates_urls_with_titles(client):
         urls = session.scalars(select(Url)).all()
 
     assert len(urls) == 6
-    assert all(url.title and url.title == url.title.strip() for url in urls)
-    assert all(len(url.title) <= 100 for url in urls)
+    assert any(url.title is None for url in urls)
+    assert any(url.title for url in urls)
+    assert all(
+        url.title is None or (url.title == url.title.strip() and len(url.title) <= 100)
+        for url in urls
+    )
+
+
+def test_seed_creates_varied_urls(client):
+    from datetime import UTC, datetime
+
+    from seed import seed
+
+    seed(num_users=2, urls_per_user=10)
+
+    with Session(engine) as session:
+        urls = session.scalars(select(Url)).all()
+
+    assert len(urls) == 20
+    assert any(url.is_custom_alias for url in urls)
+    assert any(not url.is_custom_alias for url in urls)
+
+    expiring = [url for url in urls if url.expires_at is not None]
+    assert expiring
+    assert len(expiring) < len(urls)
+    now = datetime.now(UTC)
+    assert all(
+        (
+            url.expires_at
+            if url.expires_at.tzinfo
+            else url.expires_at.replace(tzinfo=UTC)
+        )
+        > now
+        for url in expiring
+    )
+
+    # Every user gets the mix, not just the pool as a whole.
+    for user_id in {url.user_id for url in urls}:
+        own = [url for url in urls if url.user_id == user_id]
+        assert any(url.is_custom_alias for url in own)
+        assert any(url.title is None for url in own)
+        assert any(url.expires_at is not None for url in own)
 
 
 def test_seed_can_run_twice(client):

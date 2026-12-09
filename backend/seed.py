@@ -6,6 +6,7 @@ Author      : @tonybnya
 
 import argparse
 import secrets
+from datetime import UTC, datetime, timedelta
 
 from faker import Faker
 from sqlmodel import Session, select
@@ -68,14 +69,25 @@ def seed(num_users: int, urls_per_user: int) -> None:
                 # fake.url() repeats often; the trailing index keeps each
                 # (user_id, url_hash) unique for the partial unique index.
                 long_url = f"{fake.url().rstrip('/')}/{index}"
+
+                # Deterministic variation by position, so every user gets a
+                # mix: every 3rd URL has no title, every 4th uses a custom
+                # alias, every 5th expires. The cycles overlap, so the
+                # combinations vary too.
+                now = datetime.now(UTC)
                 session.add(
                     Url(
                         short_code=unique_short_code(short_codes),
-                        is_custom_alias=False,
+                        is_custom_alias=index % 4 == 3,
                         long_url=long_url,
                         url_hash=hash_long_url(long_url),
-                        title=fake.catch_phrase(),
+                        title=fake.catch_phrase() if index % 3 != 2 else None,
                         user_id=user.user_id,
+                        expires_at=(
+                            now + timedelta(days=index + 1, hours=index)
+                            if index % 5 == 4
+                            else None
+                        ),
                     )
                 )
 
