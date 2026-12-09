@@ -439,12 +439,12 @@ const Dashboard = () => {
 
       <div
         ref={listTop}
-        className="mt-12 flex scroll-mt-24 items-end justify-between gap-4 border-b-[3px] border-black pb-3"
+        className="mt-12 flex scroll-mt-24 flex-wrap items-end justify-between gap-3 border-b-[3px] border-black pb-3"
       >
         <h2 className="font-display text-2xl uppercase leading-none">
           Saved urls
         </h2>
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end">
           {["csv", "json", "pdf"].map((format) => (
             <button
               key={format}

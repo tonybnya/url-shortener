@@ -1,4 +1,10 @@
-import { Link01Icon, Logout01Icon, UserIcon } from "@hugeicons/core-free-icons";
+import {
+  Cancel01Icon,
+  Link01Icon,
+  Logout01Icon,
+  Menu01Icon,
+  UserIcon,
+} from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
@@ -24,11 +30,18 @@ const navLinkClass = ({ isActive }) =>
     isActive ? "bg-black text-white" : "text-black",
   ].join(" ");
 
+const mobileNavLinkClass = ({ isActive }) =>
+  [
+    "flex h-12 items-center border-b-[3px] border-black px-3 text-sm font-semibold uppercase tracking-[0.15em] last:border-b-0 hover:bg-black hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0000FF]",
+    isActive ? "bg-black text-white" : "text-black",
+  ].join(" ");
+
 export function Header() {
   const navigate = useNavigate();
   const location = useLocation();
   const [user, setUser] = useState(null);
   const [authPending, setAuthPending] = useState(() => !!getAccessToken());
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     if (!getAccessToken()) {
@@ -84,20 +97,35 @@ export function Header() {
         </Link>
 
         <div className="flex items-center gap-2 sm:gap-4">
-          <nav aria-label="Primary" className="flex items-center">
+          <nav aria-label="Primary" className="hidden items-center sm:flex">
             {user && (
               <NavLink to="/dashboard" className={navLinkClass}>
                 Dashboard
               </NavLink>
             )}
             {user?.is_admin && (
-              <span className="hidden sm:inline">
-                <NavLink to="/admin" className={navLinkClass}>
-                  Admin
-                </NavLink>
-              </span>
+              <NavLink to="/admin" className={navLinkClass}>
+                Admin
+              </NavLink>
             )}
           </nav>
+          {user && (
+            <button
+              type="button"
+              onClick={() => setMenuOpen((open) => !open)}
+              aria-expanded={menuOpen}
+              aria-controls="mobile-nav"
+              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              className="inline-flex h-10 cursor-pointer items-center border-[3px] border-black bg-white px-3 text-black hover:bg-black hover:text-white focus-visible:outline-2 focus-visible:outline-[#0000FF] sm:hidden"
+            >
+              <HugeiconsIcon
+                icon={menuOpen ? Cancel01Icon : Menu01Icon}
+                size={20}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+            </button>
+          )}
           {authPending ? (
             <span
               role="status"
@@ -177,6 +205,32 @@ export function Header() {
           )}
         </div>
       </div>
+      {menuOpen && user && (
+        <nav
+          id="mobile-nav"
+          aria-label="Mobile"
+          className="border-t-[3px] border-black sm:hidden"
+        >
+          <div className="mx-auto flex w-full max-w-6xl flex-col px-4">
+            <NavLink
+              to="/dashboard"
+              onClick={() => setMenuOpen(false)}
+              className={mobileNavLinkClass}
+            >
+              Dashboard
+            </NavLink>
+            {user.is_admin && (
+              <NavLink
+                to="/admin"
+                onClick={() => setMenuOpen(false)}
+                className={mobileNavLinkClass}
+              >
+                Admin
+              </NavLink>
+            )}
+          </div>
+        </nav>
+      )}
     </header>
   );
 }
