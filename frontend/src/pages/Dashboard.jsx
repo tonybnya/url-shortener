@@ -301,9 +301,11 @@ const Dashboard = () => {
                     {url.long_url}
                   </p>
 
-                  <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] uppercase tracking-[0.15em]">
-                    <span>Created {dateFormat.format(new Date(url.created_at))}</span>
-                    <span>
+                  <p className="mt-3 flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.15em]">
+                    <span className="bg-black px-2 py-1 text-white">
+                      Created {dateFormat.format(new Date(url.created_at))}
+                    </span>
+                    <span className="bg-black px-2 py-1 text-white">
                       {url.expires_at
                         ? `Expires ${dateTimeFormat.format(new Date(url.expires_at))}`
                         : "Never expires"}
