@@ -64,8 +64,10 @@ def seed(num_users: int, urls_per_user: int) -> None:
         session.flush()
 
         for user in users:
-            for _ in range(urls_per_user):
-                long_url = fake.url(schemes=["http", "https"])
+            for index in range(urls_per_user):
+                # fake.url() repeats often; the trailing index keeps each
+                # (user_id, url_hash) unique for the partial unique index.
+                long_url = f"{fake.url().rstrip('/')}/{index}"
                 session.add(
                     Url(
                         short_code=unique_short_code(short_codes),

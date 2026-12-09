@@ -88,3 +88,33 @@ def test_show_credentials_rejects_unknown_user(client):
 
     with pytest.raises(SystemExit):
         show_credentials("nobody")
+
+
+class _RepeatingUrlFaker:
+    """Faker stand-in that returns the same url for every draw."""
+
+    def __init__(self) -> None:
+        self._user_number = 0
+
+    def user_name(self) -> str:
+        self._user_number += 1
+        return f"seeduser{self._user_number}"
+
+    def catch_phrase(self) -> str:
+        return "Seed title"
+
+    def url(self, schemes: list[str] | None = None) -> str:
+        return "https://example.com/"
+
+
+def test_seed_survives_repeated_long_urls(client, monkeypatch):
+    import seed as seed_module
+
+    monkeypatch.setattr(seed_module, "Faker", _RepeatingUrlFaker)
+    seed_module.seed(num_users=2, urls_per_user=5)
+
+    with Session(engine) as session:
+        urls = session.scalars(select(Url)).all()
+
+    assert len(urls) == 10
+    assert len({(url.user_id, url.url_hash) for url in urls}) == 10
