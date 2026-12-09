@@ -158,3 +158,40 @@ def test_seed_survives_repeated_long_urls(client, monkeypatch):
 
     assert len(urls) == 10
     assert len({(url.user_id, url.url_hash) for url in urls}) == 10
+
+
+def _aware(value):
+    from datetime import UTC
+
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+
+def test_seed_varies_user_and_url_timestamps(client):
+    from datetime import UTC, datetime, timedelta
+
+    from seed import seed
+
+    seed(num_users=3, urls_per_user=10)
+
+    with Session(engine) as session:
+        users = session.scalars(select(User)).all()
+        urls = session.scalars(select(Url)).all()
+
+    now = datetime.now(UTC)
+    week_ago = now - timedelta(days=7)
+
+    user_created = [_aware(user.created_at) for user in users]
+    assert max(user_created) - min(user_created) >= timedelta(days=30)
+    assert any(created > week_ago for created in user_created)
+    assert any(created < week_ago for created in user_created)
+    assert all(_aware(user.updated_at) >= _aware(user.created_at) for user in users)
+    assert any(user.updated_at == user.created_at for user in users)
+    assert any(user.updated_at > user.created_at for user in users)
+
+    owners = {user.user_id: _aware(user.created_at) for user in users}
+    url_created = [_aware(url.created_at) for url in urls]
+    assert max(url_created) - min(url_created) >= timedelta(days=30)
+    assert any(created > week_ago for created in url_created)
+    assert any(created < week_ago for created in url_created)
+    assert all(created <= now for created in url_created)
+    assert all(_aware(url.created_at) >= owners[url.user_id] for url in urls)

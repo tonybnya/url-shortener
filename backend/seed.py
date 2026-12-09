@@ -54,17 +54,35 @@ def seed(num_users: int, urls_per_user: int) -> None:
         usernames = set(session.scalars(select(User.username)).all())
         short_codes = set(session.scalars(select(Url.short_code)).all())
 
-        users = [
-            User(
-                username=unique_username(fake, usernames),
-                password_hash=hash_password(SEED_PASSWORD),
+        # Backdate users over roughly the last 170 days so account ages,
+        # list ordering, and last-7-days stats look realistic. updated_at
+        # is at or after created_at, capped at now.
+        now = datetime.now(UTC)
+        users = []
+        while len(users) < num_users:
+            user_index = len(users)
+            created_at = now - timedelta(
+                days=1 + (user_index * 53) % 170,
+                hours=(user_index * 7) % 24,
+                minutes=(user_index * 13) % 60,
             )
-            for _ in range(num_users)
-        ]
+            users.append(
+                User(
+                    username=unique_username(fake, usernames),
+                    password_hash=hash_password(SEED_PASSWORD),
+                    created_at=created_at,
+                    updated_at=min(
+                        created_at
+                        + timedelta(days=(user_index * 11) % 30, hours=user_index),
+                        now,
+                    ),
+                )
+            )
         session.add_all(users)
         session.flush()
 
-        for user in users:
+        for user_position, user in enumerate(users):
+            user_age_days = max((now - user.created_at).days, 1)
             for index in range(urls_per_user):
                 # fake.url() repeats often; the trailing index keeps each
                 # (user_id, url_hash) unique for the partial unique index.
@@ -73,8 +91,17 @@ def seed(num_users: int, urls_per_user: int) -> None:
                 # Deterministic variation by position, so every user gets a
                 # mix: every 3rd URL has no title, every 4th uses a custom
                 # alias, every 5th expires. The cycles overlap, so the
-                # combinations vary too.
-                now = datetime.now(UTC)
+                # combinations vary too. created_at is spread between the
+                # user's own creation and now, never before either bound.
+                created_at = min(
+                    user.created_at
+                    + timedelta(
+                        days=(index * 17 + user_position * 29) % user_age_days,
+                        hours=(index * 5) % 24,
+                        minutes=(index * 11) % 60,
+                    ),
+                    now,
+                )
                 session.add(
                     Url(
                         short_code=unique_short_code(short_codes),
@@ -83,6 +110,7 @@ def seed(num_users: int, urls_per_user: int) -> None:
                         url_hash=hash_long_url(long_url),
                         title=fake.catch_phrase() if index % 3 != 2 else None,
                         user_id=user.user_id,
+                        created_at=created_at,
                         expires_at=(
                             now + timedelta(days=index + 1, hours=index)
                             if index % 5 == 4
