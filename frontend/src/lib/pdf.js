@@ -44,7 +44,7 @@ function baseDoc(title, logo) {
   doc.setFont("courier", "normal");
   doc.setFontSize(10);
   doc.text(title.toUpperCase(), 31, 21);
-  doc.text(new Date().toISOString().slice(0, 10), 196, 21, {
+  doc.text(`${new Date().toISOString().slice(0, 19).replace("T", " ")}`, 196, 21, {
     align: "right",
   });
 
@@ -53,12 +53,17 @@ function baseDoc(title, logo) {
 
 function footer(doc, logo) {
   return (data) => {
-    doc.addImage(logo, "PNG", 14, 286, 5, 5);
+    // One shared vertical center for the logo and both texts.
+    const centerY = 288.5;
+    doc.addImage(logo, "PNG", 14, centerY - 2.5, 5, 5);
     doc.setFont("courier", "normal");
     doc.setFontSize(8);
     doc.setTextColor(130, 130, 130);
-    doc.text("Shortli export", 20.5, 290);
-    doc.text(`Page ${data.pageNumber}`, 196, 290, { align: "right" });
+    doc.text("Shortli export", 20.5, centerY, { baseline: "middle" });
+    doc.text(`Page ${data.pageNumber}`, 196, centerY, {
+      align: "right",
+      baseline: "middle",
+    });
   };
 }
 
