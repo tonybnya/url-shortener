@@ -12,7 +12,7 @@ from faker import Faker
 from sqlmodel import SQLModel, Session, select
 
 from database import create_db_and_tables, engine, is_sqlite
-from models import DeletedUrl, Url, User
+from models import DeletedUrl, ExpiredUrl, Url, User
 from routers.urls import generate_short_code, hash_long_url
 from security import hash_password
 
@@ -58,7 +58,12 @@ def unique_short_code(used: set[str]) -> str:
             return short_code
 
 
-def seed(num_users: int = 0, urls_per_user: int = 0, num_deleted: int = 0) -> None:
+def seed(
+    num_users: int = 0,
+    urls_per_user: int = 0,
+    num_deleted: int = 0,
+    num_expired: int = 0,
+) -> None:
     create_db_and_tables()
     fake = Faker()
 
@@ -137,7 +142,7 @@ def seed(num_users: int = 0, urls_per_user: int = 0, num_deleted: int = 0) -> No
         # url_created_at backdated up to ~150 days and deleted_at between
         # creation and now (capped), so admin deleted stats look realistic.
         username_pool = existing_usernames + [user.username for user in users]
-        if num_deleted and not username_pool:
+        if (num_deleted or num_expired) and not username_pool:
             username_pool = [unique_username(fake, usernames)]
         for index in range(num_deleted):
             url_created_at = now - timedelta(
@@ -165,16 +170,44 @@ def seed(num_users: int = 0, urls_per_user: int = 0, num_deleted: int = 0) -> No
                 )
             )
 
+        # Expired-url snapshots: created 30-119 days ago, expired 1-20 days
+        # after creation, purged shortly after expiry. All timestamps are
+        # in the past, and the same title/alias variation cycles apply.
+        for index in range(num_expired):
+            url_created_at = now - timedelta(
+                days=30 + (index * 37) % 90,
+                hours=(index * 5) % 24,
+            )
+            expires_at = url_created_at + timedelta(
+                days=1 + (index * 7) % 20,
+                hours=index % 24,
+            )
+            session.add(
+                ExpiredUrl(
+                    short_code=unique_short_code(short_codes),
+                    long_url=f"{fake.url().rstrip('/')}/expired-{index}",
+                    title=fake.catch_phrase() if index % 3 != 2 else None,
+                    username=username_pool[index % len(username_pool)],
+                    was_custom_alias=index % 4 == 3,
+                    expires_at=expires_at,
+                    url_created_at=url_created_at,
+                    purged_at=min(
+                        expires_at + timedelta(hours=(index * 3) % 48),
+                        now,
+                    ),
+                )
+            )
+
         session.commit()
 
+    parts = []
     if num_users:
-        deleted_note = f" and {num_deleted} deleted URLs" if num_deleted else ""
-        print(
-            f"Seeded {num_users} users and {num_users * urls_per_user} URLs"
-            f"{deleted_note}."
-        )
-    else:
-        print(f"Seeded {num_deleted} deleted URLs.")
+        parts.append(f"{num_users} users and {num_users * urls_per_user} URLs")
+    if num_deleted:
+        parts.append(f"{num_deleted} deleted URLs")
+    if num_expired:
+        parts.append(f"{num_expired} expired URLs")
+    print("Seeded " + " and ".join(parts) + ".")
 
 
 def list_credentials() -> None:
@@ -212,6 +245,12 @@ def main() -> None:
         help="number of deleted URLs to seed",
     )
     parser.add_argument(
+        "--expired",
+        dest="num_expired",
+        type=positive_int,
+        help="number of expired URLs to seed",
+    )
+    parser.add_argument(
         "--reset",
         action="store_true",
         help="drop all tables and recreate them before seeding (SQLite only)",
@@ -230,10 +269,18 @@ def main() -> None:
     if args.users is not None or args.urls is not None:
         if args.users is None or args.urls is None:
             parser.error("--users and --urls must be provided together")
-        seed(args.users, args.urls, args.num_deleted or 0)
+        seed(
+            args.users,
+            args.urls,
+            args.num_deleted or 0,
+            args.num_expired or 0,
+        )
         list_credentials()
-    elif args.num_deleted:
-        seed(num_deleted=args.num_deleted)
+    elif args.num_deleted or args.num_expired:
+        seed(
+            num_deleted=args.num_deleted or 0,
+            num_expired=args.num_expired or 0,
+        )
     elif args.reset:
         print("Database reset.")
     elif args.show:
@@ -242,8 +289,8 @@ def main() -> None:
         list_credentials()
     else:
         parser.error(
-            "provide --users and --urls, --del <num>, --reset, "
-            "--list, or --show USERNAME"
+            "provide --users and --urls, --del <num>, --expired <num>, "
+            "--reset, --list, or --show USERNAME"
         )
 
 

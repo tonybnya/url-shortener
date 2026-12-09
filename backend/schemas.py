@@ -123,6 +123,8 @@ class AdminStats(SQLModel):
     users_last_7_days: int
     deleted_links_total: int
     deleted_links_last_7_days: int
+    expired_links_total: int
+    expired_links_last_7_days: int
     links_by_day: list[DayCount]
     deletions_by_day: list[DayCount]
     top_users: list[TopUserStat]

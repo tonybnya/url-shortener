@@ -11,7 +11,7 @@ from sqlalchemy import desc, func
 from sqlmodel import Session, col, select
 
 from database import SessionDep
-from models import DeletedUrl, Url, User
+from models import DeletedUrl, ExpiredUrl, Url, User
 from routers.auth import CurrentUser
 from routers.urls import purge_expired_urls
 from schemas import AdminStats, DayCount, RecentDeletion, RecentLink, TopUserStat
@@ -84,6 +84,10 @@ def admin_stats(user: CurrentUser, session: SessionDep) -> AdminStats:
         deleted_links_total=_count(session, DeletedUrl),
         deleted_links_last_7_days=_count(
             session, DeletedUrl, col(DeletedUrl.deleted_at) >= cutoff
+        ),
+        expired_links_total=_count(session, ExpiredUrl),
+        expired_links_last_7_days=_count(
+            session, ExpiredUrl, col(ExpiredUrl.expires_at) >= cutoff
         ),
         links_by_day=_daily_counts(
             session, [(Url, "created_at"), (DeletedUrl, "url_created_at")]

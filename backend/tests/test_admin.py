@@ -143,3 +143,44 @@ def test_admin_stats_daily_series(client, monkeypatch):
     assert sum(day["count"] for day in stats["links_by_day"]) == 2
     dates = [day["date"] for day in stats["links_by_day"]]
     assert dates == sorted(dates)
+
+
+def _backdate_expiry(short_code):
+    from sqlmodel import Session
+
+    from database import engine
+    from models import Url
+
+    with Session(engine) as session:
+        url = session.get(Url, short_code)
+        url.expires_at = datetime.now(UTC) - timedelta(hours=1)
+        session.commit()
+
+
+def test_expired_url_increments_expired_counter(client, monkeypatch):
+    headers = _admin(client, monkeypatch)
+    expires_at = (datetime.now(UTC) + timedelta(days=1)).isoformat()
+    code = create_url(client, headers, expires_at=expires_at).json()["short_code"]
+    _backdate_expiry(code)
+
+    stats = client.get(f"{BASE}/admin/stats", headers=headers).json()
+
+    assert stats["total_links"] == 0
+    assert stats["expiring_links"] == 0
+    assert stats["expired_links_total"] == 1
+    assert stats["expired_links_last_7_days"] == 1
+
+    again = client.get(f"{BASE}/admin/stats", headers=headers).json()
+    assert again["expired_links_total"] == 1
+
+
+def test_url_expired_via_redirect_is_recorded_once(client, monkeypatch):
+    headers = _admin(client, monkeypatch)
+    expires_at = (datetime.now(UTC) + timedelta(days=1)).isoformat()
+    code = create_url(client, headers, expires_at=expires_at).json()["short_code"]
+    _backdate_expiry(code)
+
+    assert client.get(f"{BASE}/urls/{code}", follow_redirects=False).status_code == 404
+
+    stats = client.get(f"{BASE}/admin/stats", headers=headers).json()
+    assert stats["expired_links_total"] == 1

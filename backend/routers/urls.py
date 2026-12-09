@@ -19,7 +19,7 @@ from sqlmodel import Session, col, select
 
 from cache import delete_cached, get_cached, set_cached
 from database import SessionDep
-from models import Url, snapshot_deleted_url
+from models import Url, User, snapshot_deleted_url, snapshot_expired_url
 from routers.auth import CurrentUser
 from schemas import UrlCreate, UrlPage, UrlRead
 
@@ -76,6 +76,8 @@ def purge_expired_urls(session: Session, user_id: UUID | None = None) -> int:
         query = query.where(col(Url.user_id) == user_id)
     expired = [url for url in session.scalars(query).all() if is_expired(url)]
     for url in expired:
+        owner = session.get(User, url.user_id)
+        session.add(snapshot_expired_url(url, owner.username if owner else "unknown"))
         session.delete(url)
     if expired:
         session.commit()
@@ -202,6 +204,8 @@ def list_urls(
 def redirect(short_code: str, session: SessionDep) -> RedirectResponse:
     url = session.get(Url, short_code)
     if url is not None and is_expired(url):
+        owner = session.get(User, url.user_id)
+        session.add(snapshot_expired_url(url, owner.username if owner else "unknown"))
         session.delete(url)
         session.commit()
         url = None

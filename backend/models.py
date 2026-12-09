@@ -109,3 +109,37 @@ def snapshot_deleted_url(url: Url, username: str) -> DeletedUrl:
         expires_at=url.expires_at,
         url_created_at=url.created_at,
     )
+
+
+class ExpiredUrl(SQLModel, table=True):
+    """Snapshot of a url when it is purged for passing its expiry.
+
+    Recorded by purge_expired_urls and the redirect expiry branch so the
+    admin expired counter survives the row's deletion.
+    """
+
+    __tablename__ = "expired_urls"
+
+    expired_id: UUID = Field(default_factory=uuid4, primary_key=True)
+    short_code: str = Field(max_length=6, nullable=False, index=True)
+    long_url: str = Field(max_length=2048, nullable=False)
+    title: str | None = Field(default=None, max_length=100, nullable=True)
+    username: str = Field(max_length=20, nullable=False)
+    was_custom_alias: bool = Field(default=False, nullable=False)
+    expires_at: datetime | None = Field(default=None, nullable=True)
+    url_created_at: datetime = Field(nullable=False)
+    purged_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC), nullable=False
+    )
+
+
+def snapshot_expired_url(url: Url, username: str) -> ExpiredUrl:
+    return ExpiredUrl(
+        short_code=url.short_code,
+        long_url=url.long_url,
+        title=url.title,
+        username=username,
+        was_custom_alias=url.is_custom_alias,
+        expires_at=url.expires_at,
+        url_created_at=url.created_at,
+    )

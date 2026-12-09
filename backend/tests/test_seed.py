@@ -8,7 +8,7 @@ import pytest
 from sqlmodel import Session, select
 
 from database import engine
-from models import DeletedUrl, Url, User
+from models import DeletedUrl, ExpiredUrl, Url, User
 
 
 def test_seed_creates_users_and_urls(client):
@@ -315,3 +315,37 @@ def test_cli_reset_then_seed_replaces_everything(client, monkeypatch):
         assert len(session.scalars(select(User)).all()) == 1
         assert len(session.scalars(select(Url)).all()) == 2
         assert len(session.scalars(select(DeletedUrl)).all()) == 2
+
+
+def test_seed_expired_creates_varied_snapshots(client):
+    from datetime import UTC, datetime
+
+    from seed import seed
+
+    seed(num_users=2, urls_per_user=2, num_expired=6)
+
+    with Session(engine) as session:
+        expired = session.scalars(select(ExpiredUrl)).all()
+
+    assert len(expired) == 6
+    assert any(e.was_custom_alias for e in expired)
+    assert any(not e.was_custom_alias for e in expired)
+    assert any(e.title is None for e in expired)
+    assert any(e.title for e in expired)
+    now = datetime.now(UTC)
+    assert all(_aware(e.url_created_at) < _aware(e.expires_at) for e in expired)
+    assert all(_aware(e.expires_at) <= _aware(e.purged_at) for e in expired)
+    assert all(_aware(e.purged_at) <= now for e in expired)
+    assert all(e.username for e in expired)
+
+
+def test_seed_expired_flag_via_cli(client, monkeypatch):
+    import sys
+
+    import seed as seed_module
+
+    monkeypatch.setattr(sys, "argv", ["seed.py", "--expired", "3"])
+    seed_module.main()
+
+    with Session(engine) as session:
+        assert len(session.scalars(select(ExpiredUrl)).all()) == 3
