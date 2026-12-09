@@ -3,7 +3,8 @@ const API_BASE_URL = (
   import.meta.env?.VITE_API_URL ?? "http://localhost:8000"
 ).replace(/\/$/, "");
 
-const ACCESS_TOKEN_KEY = "shortli_access_token";
+const ACCESS_TOKEN_KEY =
+  import.meta.env?.VITE_ACCESS_TOKEN_KEY || "shortli_access_token";
 
 export function saveAccessToken(token) {
   localStorage.setItem(ACCESS_TOKEN_KEY, token);
