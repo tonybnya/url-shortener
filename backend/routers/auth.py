@@ -20,7 +20,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import col, select
 
 from database import SessionDep
-from models import Url, User
+from models import Url, User, snapshot_deleted_url
 from schemas import UserCreate, UserRead
 from security import (
     DUMMY_PASSWORD_HASH,
@@ -145,6 +145,8 @@ def read_current_user(user: CurrentUser) -> User:
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
 def delete_current_user(user: CurrentUser, session: SessionDep) -> None:
+    urls = session.scalars(select(Url).where(col(Url.user_id) == user.user_id)).all()
+    session.add_all(snapshot_deleted_url(url, user.username) for url in urls)
     session.exec(delete(Url).where(col(Url.user_id) == user.user_id))
     session.delete(user)
     session.commit()

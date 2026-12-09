@@ -4,17 +4,17 @@ Description : Admin-only aggregate analytics
 Author      : @tonybnya
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import desc, func
 from sqlmodel import Session, col, select
 
 from database import SessionDep
-from models import Url, User
+from models import DeletedUrl, Url, User
 from routers.auth import CurrentUser
 from routers.urls import purge_expired_urls
-from schemas import AdminStats, RecentLink, TopUserStat
+from schemas import AdminStats, DayCount, RecentDeletion, RecentLink, TopUserStat
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -23,6 +23,25 @@ def _count(session: Session, model, *conditions) -> int:
     return (
         session.scalar(select(func.count()).select_from(model).where(*conditions)) or 0
     )
+
+
+def _daily_counts(
+    session: Session, sources: list[tuple[type, str]], days: int = 14
+) -> list[DayCount]:
+    today = datetime.now(UTC).date()
+    start = today - timedelta(days=days - 1)
+    start_dt = datetime.combine(start, time.min, tzinfo=UTC)
+    counts = {start + timedelta(days=offset): 0 for offset in range(days)}
+    for model, column in sources:
+        column_attr = getattr(model, column)
+        rows = session.scalars(select(column_attr).where(column_attr >= start_dt)).all()
+        for value in rows:
+            day = (value if value.tzinfo else value.replace(tzinfo=UTC)).date()
+            if day in counts:
+                counts[day] += 1
+    return [
+        DayCount(date=day.isoformat(), count=count) for day, count in counts.items()
+    ]
 
 
 @router.get("/stats", response_model=AdminStats)
@@ -51,6 +70,10 @@ def admin_stats(user: CurrentUser, session: SessionDep) -> AdminStats:
         .limit(10)
     ).all()
 
+    recent_deletion_rows = session.exec(
+        select(DeletedUrl).order_by(col(DeletedUrl.deleted_at).desc()).limit(10)
+    ).all()
+
     return AdminStats(
         total_users=_count(session, User),
         total_links=_count(session, Url),
@@ -58,6 +81,14 @@ def admin_stats(user: CurrentUser, session: SessionDep) -> AdminStats:
         expiring_links=_count(session, Url, col(Url.expires_at).is_not(None)),
         links_last_7_days=_count(session, Url, col(Url.created_at) >= cutoff),
         users_last_7_days=_count(session, User, col(User.created_at) >= cutoff),
+        deleted_links_total=_count(session, DeletedUrl),
+        deleted_links_last_7_days=_count(
+            session, DeletedUrl, col(DeletedUrl.deleted_at) >= cutoff
+        ),
+        links_by_day=_daily_counts(
+            session, [(Url, "created_at"), (DeletedUrl, "url_created_at")]
+        ),
+        deletions_by_day=_daily_counts(session, [(DeletedUrl, "deleted_at")]),
         top_users=[
             TopUserStat(username=username, link_count=link_count)
             for username, link_count in top_rows
@@ -73,5 +104,17 @@ def admin_stats(user: CurrentUser, session: SessionDep) -> AdminStats:
                 created_at=url.created_at,
             )
             for url, username in recent_rows
+        ],
+        recent_deletions=[
+            RecentDeletion(
+                short_code=deleted.short_code,
+                title=deleted.title,
+                long_url=deleted.long_url,
+                username=deleted.username,
+                was_custom_alias=deleted.was_custom_alias,
+                url_created_at=deleted.url_created_at,
+                deleted_at=deleted.deleted_at,
+            )
+            for deleted in recent_deletion_rows
         ],
     )

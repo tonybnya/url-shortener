@@ -78,3 +78,68 @@ def test_admin_stats_returns_global_counts(client, monkeypatch):
     assert stats["top_users"][0] == {"username": "tony", "link_count": 3}
     assert stats["recent_links"][0]["short_code"] == bob_code
     assert stats["recent_links"][0]["username"] == "bobby"
+
+
+def _admin(client, monkeypatch):
+    monkeypatch.setenv("ADMIN_USERNAME", "tony")
+    return auth_headers(client)
+
+
+def test_delete_records_snapshot_for_admin_stats(client, monkeypatch):
+    headers = _admin(client, monkeypatch)
+    created = create_url(
+        client,
+        headers,
+        title="Doomed link",
+        long_url="https://example.com/doomed",
+        custom_alias="doomed",
+    ).json()
+
+    response = client.delete(f"{BASE}/urls/{created['short_code']}", headers=headers)
+    assert response.status_code == 204
+
+    stats = client.get(f"{BASE}/admin/stats", headers=headers).json()
+    assert stats["total_links"] == 0
+    assert stats["deleted_links_total"] == 1
+    assert stats["deleted_links_last_7_days"] == 1
+    deletion = stats["recent_deletions"][0]
+    assert deletion["short_code"] == "doomed"
+    assert deletion["title"] == "Doomed link"
+    assert deletion["long_url"] == "https://example.com/doomed"
+    assert deletion["username"] == "tony"
+    assert deletion["was_custom_alias"] is True
+    assert deletion["url_created_at"] == created["created_at"]
+
+
+def test_account_deletion_records_its_urls(client, monkeypatch):
+    headers = _admin(client, monkeypatch)
+    create_url(client, headers, long_url="https://example.com/one")
+    create_url(client, headers, long_url="https://example.com/two")
+
+    assert client.delete(f"{BASE}/auth/me", headers=headers).status_code == 204
+
+    # Log back in as a fresh user is impossible (account gone), so check via
+    # a second admin-capable account created before deletion would be needed;
+    # instead assert through a new admin user.
+    monkeypatch.setenv("ADMIN_USERNAME", "admin2")
+    admin = auth_headers(client, "admin2")
+    stats = client.get(f"{BASE}/admin/stats", headers=admin).json()
+    assert stats["deleted_links_total"] == 2
+    assert {d["username"] for d in stats["recent_deletions"]} == {"tony"}
+
+
+def test_admin_stats_daily_series(client, monkeypatch):
+    headers = _admin(client, monkeypatch)
+    create_url(client, headers)
+    created = create_url(client, headers, long_url="https://example.com/gone").json()
+    client.delete(f"{BASE}/urls/{created['short_code']}", headers=headers)
+
+    stats = client.get(f"{BASE}/admin/stats", headers=headers).json()
+
+    assert len(stats["links_by_day"]) == 14
+    assert len(stats["deletions_by_day"]) == 14
+    assert stats["links_by_day"][-1]["count"] == 2
+    assert stats["deletions_by_day"][-1]["count"] == 1
+    assert sum(day["count"] for day in stats["links_by_day"]) == 2
+    dates = [day["date"] for day in stats["links_by_day"]]
+    assert dates == sorted(dates)

@@ -19,7 +19,7 @@ from sqlmodel import Session, col, select
 
 from cache import delete_cached, get_cached, set_cached
 from database import SessionDep
-from models import Url
+from models import Url, snapshot_deleted_url
 from routers.auth import CurrentUser
 from schemas import UrlCreate, UrlPage, UrlRead
 
@@ -220,6 +220,7 @@ def delete_url(short_code: str, user: CurrentUser, session: SessionDep) -> Respo
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Short URL not found"
         )
+    session.add(snapshot_deleted_url(url, user.username))
     session.delete(url)
     session.commit()
     delete_cached(long_url_cache_key(user.user_id, url.long_url))

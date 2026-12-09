@@ -75,3 +75,37 @@ class Url(SQLModel, table=True):
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(UTC), nullable=False
     )
+
+
+class DeletedUrl(SQLModel, table=True):
+    """Snapshot of a url at explicit user-deletion time, for admin stats.
+
+    A separate table (created by create_all on existing databases) so the
+    live urls table needs no migration. Expiry purges are not recorded.
+    """
+
+    __tablename__ = "deleted_urls"
+
+    deleted_id: UUID = Field(default_factory=uuid4, primary_key=True)
+    short_code: str = Field(max_length=6, nullable=False, index=True)
+    long_url: str = Field(max_length=2048, nullable=False)
+    title: str | None = Field(default=None, max_length=100, nullable=True)
+    username: str = Field(max_length=20, nullable=False)
+    was_custom_alias: bool = Field(default=False, nullable=False)
+    expires_at: datetime | None = Field(default=None, nullable=True)
+    url_created_at: datetime = Field(nullable=False)
+    deleted_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC), nullable=False
+    )
+
+
+def snapshot_deleted_url(url: Url, username: str) -> DeletedUrl:
+    return DeletedUrl(
+        short_code=url.short_code,
+        long_url=url.long_url,
+        title=url.title,
+        username=username,
+        was_custom_alias=url.is_custom_alias,
+        expires_at=url.expires_at,
+        url_created_at=url.created_at,
+    )

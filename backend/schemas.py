@@ -99,6 +99,21 @@ class RecentLink(SQLModel):
     created_at: datetime
 
 
+class DayCount(SQLModel):
+    date: str
+    count: int
+
+
+class RecentDeletion(SQLModel):
+    short_code: str
+    title: str | None
+    long_url: str
+    username: str
+    was_custom_alias: bool
+    url_created_at: datetime
+    deleted_at: datetime
+
+
 class AdminStats(SQLModel):
     total_users: int
     total_links: int
@@ -106,5 +121,10 @@ class AdminStats(SQLModel):
     expiring_links: int
     links_last_7_days: int
     users_last_7_days: int
+    deleted_links_total: int
+    deleted_links_last_7_days: int
+    links_by_day: list[DayCount]
+    deletions_by_day: list[DayCount]
     top_users: list[TopUserStat]
     recent_links: list[RecentLink]
+    recent_deletions: list[RecentDeletion]
