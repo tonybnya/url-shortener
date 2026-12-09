@@ -95,7 +95,8 @@ export async function listUrls({ limit = 50, offset = 0 } = {}) {
   if (!response.ok) {
     throw toError(data, `Could not load your links (${response.status})`);
   }
-  return data;
+  // Older backends returned a bare array with no total.
+  return Array.isArray(data) ? { items: data, total: data.length } : data;
 }
 
 export async function createUrl({ long_url, title, custom_alias, expires_at }) {

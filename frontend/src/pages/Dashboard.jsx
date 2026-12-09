@@ -58,8 +58,8 @@ const Dashboard = () => {
           setPage(totalPages);
           return;
         }
-        setUrls(data.items);
-        setTotal(data.total);
+        setUrls(data.items ?? []);
+        setTotal(data.total ?? 0);
       })
       .catch((err) => {
         if (!cancelled) {
