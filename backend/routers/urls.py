@@ -17,7 +17,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
-from cache import get_cached, set_cached
+from cache import delete_cached, get_cached, set_cached
 from database import SessionDep
 from models import Url
 from routers.auth import CurrentUser
@@ -190,3 +190,17 @@ def redirect(short_code: str, session: SessionDep) -> RedirectResponse:
             status_code=status.HTTP_404_NOT_FOUND, detail="Short URL not found"
         )
     return RedirectResponse(url.long_url)
+
+
+@router.delete("/{short_code}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_url(short_code: str, user: CurrentUser, session: SessionDep) -> Response:
+    url = session.get(Url, short_code)
+    # 404 for another user's code too, so ownership is not leaked.
+    if url is None or url.user_id != user.user_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Short URL not found"
+        )
+    session.delete(url)
+    session.commit()
+    delete_cached(long_url_cache_key(user.user_id, url.long_url))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

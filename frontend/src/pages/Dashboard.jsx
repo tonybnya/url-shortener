@@ -4,7 +4,7 @@ import { toast } from "sonner";
 
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Spinner } from "../components/Spinner";
-import { createUrl, getShortUrl, listUrls } from "../lib/api";
+import { createUrl, deleteUrl, getShortUrl, listUrls } from "../lib/api";
 import { focusClass, inputClass, primaryButtonClass } from "../lib/classes";
 
 const PAGE_SIZE = 5;
@@ -49,6 +49,8 @@ const Dashboard = () => {
   const [expiresAt, setExpiresAt] = useState("");
   const [copiedCode, setCopiedCode] = useState(null);
   const [qrCode, setQrCode] = useState(null);
+  const [confirmCode, setConfirmCode] = useState(null);
+  const [deletingCode, setDeletingCode] = useState(null);
   const listTop = useRef(null);
 
   useEffect(() => {
@@ -137,6 +139,26 @@ const Dashboard = () => {
       setError(
         "Could not copy the link. Copy it from the address bar instead.",
       );
+    }
+  };
+
+  const handleDelete = async (shortCode) => {
+    setError(null);
+    setDeletingCode(shortCode);
+    try {
+      await deleteUrl(shortCode);
+      toast.success("Link deleted", {
+        description: getShortUrl(shortCode),
+      });
+      setConfirmCode(null);
+      setQrCode((current) => (current === shortCode ? null : current));
+      setCopiedCode((current) => (current === shortCode ? null : current));
+      setLoading(true);
+      setReloadKey((key) => key + 1);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setDeletingCode(null);
     }
   };
 
@@ -330,7 +352,7 @@ const Dashboard = () => {
                   </p>
                 </div>
 
-                <div className="flex w-full shrink-0 justify-end gap-2 sm:w-auto">
+                <div className="flex w-full shrink-0 flex-wrap justify-end gap-2 sm:w-auto">
                   <button
                     type="button"
                     onClick={() =>
@@ -358,6 +380,47 @@ const Dashboard = () => {
                   >
                     {copiedCode === url.short_code ? "Copied" : "Copy"}
                   </button>
+
+                  {confirmCode === url.short_code ? (
+                    <>
+                      <span className="self-center font-mono text-xs uppercase tracking-[0.15em]">
+                        Delete?
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(url.short_code)}
+                        disabled={deletingCode === url.short_code}
+                        aria-label={`Confirm delete ${url.title || url.short_code}`}
+                        className={`border-[3px] shrink-0 cursor-pointer border-black bg-black px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] text-white hover:bg-white hover:text-black active:border-[5px] disabled:cursor-not-allowed ${focusClass}`}
+                      >
+                        {deletingCode === url.short_code ? (
+                          <span className="inline-flex items-center gap-2">
+                            <Spinner size={14} />
+                            Deleting...
+                          </span>
+                        ) : (
+                          "Yes, delete"
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmCode(null)}
+                        disabled={deletingCode === url.short_code}
+                        className={`border-[3px] shrink-0 cursor-pointer border-black bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-black hover:text-white active:border-[5px] disabled:cursor-not-allowed ${focusClass}`}
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmCode(url.short_code)}
+                      aria-label={`Delete ${url.title || url.short_code}`}
+                      className={`border-[3px] shrink-0 cursor-pointer border-black bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-black hover:text-white active:border-[5px] ${focusClass}`}
+                    >
+                      Delete
+                    </button>
+                  )}
                 </div>
               </div>
 

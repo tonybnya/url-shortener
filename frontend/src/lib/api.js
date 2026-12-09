@@ -122,6 +122,26 @@ export async function createUrl({ long_url, title, custom_alias, expires_at }) {
   return { url: data, reused: response.status === 200 };
 }
 
+export async function deleteUrl(shortCode) {
+  let response;
+  try {
+    response = await fetch(
+      `${API_BASE_URL}/api/v1/urls/${encodeURIComponent(shortCode)}`,
+      {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${getAccessToken()}` },
+      },
+    );
+  } catch {
+    throw new Error("Could not reach the server. Try again later.");
+  }
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw toError(data, `Could not delete the link (${response.status})`);
+  }
+}
+
 export function getShortUrl(shortCode) {
   return `${API_BASE_URL}/api/v1/urls/${shortCode}`;
 }

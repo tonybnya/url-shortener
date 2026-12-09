@@ -19,9 +19,7 @@ def get_redis_client() -> redis.Redis | None:
     if not url:
         return None
     if _client is None or _client_url != url:
-        _client = redis.Redis.from_url(
-            url, socket_connect_timeout=5, socket_timeout=5
-        )
+        _client = redis.Redis.from_url(url, socket_connect_timeout=5, socket_timeout=5)
         _client_url = url
     return _client
 
@@ -45,5 +43,15 @@ def set_cached(key: str, value: str, ttl_seconds: int | None = None) -> None:
         return
     try:
         client.set(key, value, ex=ttl_seconds)
+    except redis.RedisError:
+        pass
+
+
+def delete_cached(key: str) -> None:
+    client = get_redis_client()
+    if client is None:
+        return
+    try:
+        client.delete(key)
     except redis.RedisError:
         pass

@@ -29,6 +29,7 @@ def fake_cache(monkeypatch):
         "routers.urls.set_cached",
         lambda key, value, ttl=None: store.__setitem__(key, value),
     )
+    monkeypatch.setattr("routers.urls.delete_cached", lambda key: store.pop(key, None))
     return store
 
 
@@ -380,3 +381,63 @@ def test_list_paginates_with_limit_and_offset(client):
 
 def test_create_requires_auth(client):
     assert create_url(client, {}).status_code == 401
+
+
+def test_delete_own_url_removes_it(client):
+    headers = auth_headers(client)
+    short_code = create_url(client, headers).json()["short_code"]
+
+    response = client.delete(f"{BASE}/urls/{short_code}", headers=headers)
+
+    assert response.status_code == 204
+    assert (
+        client.get(f"{BASE}/urls/{short_code}", follow_redirects=False).status_code
+        == 404
+    )
+    assert client.get(f"{BASE}/urls", headers=headers).json()["total"] == 0
+
+
+def test_delete_other_users_url_returns_404_and_keeps_it(client):
+    tony = auth_headers(client, "tony")
+    bob = auth_headers(client, "bobby")
+    short_code = create_url(client, tony).json()["short_code"]
+
+    response = client.delete(f"{BASE}/urls/{short_code}", headers=bob)
+
+    assert response.status_code == 404
+    assert (
+        client.get(f"{BASE}/urls/{short_code}", follow_redirects=False).status_code
+        == 307
+    )
+    assert client.get(f"{BASE}/urls", headers=tony).json()["total"] == 1
+
+
+def test_delete_unknown_code_returns_404(client):
+    headers = auth_headers(client)
+
+    response = client.delete(f"{BASE}/urls/zzzzzz", headers=headers)
+
+    assert response.status_code == 404
+
+
+def test_delete_requires_auth(client):
+    headers = auth_headers(client)
+    short_code = create_url(client, headers).json()["short_code"]
+
+    assert client.delete(f"{BASE}/urls/{short_code}").status_code == 401
+
+
+def test_delete_evicts_cache_so_same_long_url_can_be_recreated(client, monkeypatch):
+    store = fake_cache(monkeypatch)
+    headers = auth_headers(client)
+    body = create_url(client, headers).json()
+    assert len(store) == 1
+
+    response = client.delete(f"{BASE}/urls/{body['short_code']}", headers=headers)
+
+    assert response.status_code == 204
+    assert len(store) == 0
+
+    recreated = create_url(client, headers)
+    assert recreated.status_code == 201
+    assert client.get(f"{BASE}/urls", headers=headers).json()["total"] == 1
