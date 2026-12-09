@@ -138,6 +138,7 @@ class AdminStats(SQLModel):
     expired_links_last_7_days: int
     links_by_day: list[DayCount]
     deletions_by_day: list[DayCount]
+    expirations_by_day: list[DayCount]
     top_users: list[TopUserStat]
     recent_links: list[RecentLink]
     recent_deletions: list[RecentDeletion]

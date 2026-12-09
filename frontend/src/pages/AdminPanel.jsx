@@ -195,10 +195,14 @@ const AdminPanel = () => {
               ))}
             </div>
 
-            <div className="mt-8 grid gap-4 lg:grid-cols-2">
+            <div className="mt-8 grid gap-4 lg:grid-cols-3">
               <DayChart
                 title="Urls created per day"
                 data={stats.links_by_day}
+              />
+              <DayChart
+                title="Urls expired per day"
+                data={stats.expirations_by_day}
               />
               <DayChart
                 title="Urls deleted per day"

@@ -121,6 +121,7 @@ def admin_stats(user: CurrentUser, session: SessionDep) -> AdminStats:
             session, [(Url, "created_at"), (DeletedUrl, "url_created_at")]
         ),
         deletions_by_day=_daily_counts(session, [(DeletedUrl, "deleted_at")]),
+        expirations_by_day=_daily_counts(session, [(ExpiredUrl, "expires_at")]),
         top_users=[
             TopUserStat(username=username, link_count=link_count)
             for username, link_count in top_rows

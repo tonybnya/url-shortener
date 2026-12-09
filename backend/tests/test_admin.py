@@ -184,3 +184,16 @@ def test_url_expired_via_redirect_is_recorded_once(client, monkeypatch):
 
     stats = client.get(f"{BASE}/admin/stats", headers=headers).json()
     assert stats["expired_links_total"] == 1
+
+
+def test_admin_stats_expirations_series(client, monkeypatch):
+    headers = _admin(client, monkeypatch)
+    expires_at = (datetime.now(UTC) + timedelta(days=1)).isoformat()
+    code = create_url(client, headers, expires_at=expires_at).json()["short_code"]
+    _backdate_expiry(code)
+
+    stats = client.get(f"{BASE}/admin/stats", headers=headers).json()
+
+    assert len(stats["expirations_by_day"]) == 14
+    assert stats["expirations_by_day"][-1]["count"] == 1
+    assert sum(day["count"] for day in stats["expirations_by_day"]) == 1
