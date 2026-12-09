@@ -157,6 +157,9 @@ const Dashboard = () => {
       setReloadKey((key) => key + 1);
     } catch (err) {
       setError(err.message);
+      // The banner sits at the top of the page; toast so the failure is
+      // visible next to the row the user just clicked.
+      toast.error("Could not delete the link", { description: err.message });
     } finally {
       setDeletingCode(null);
     }
