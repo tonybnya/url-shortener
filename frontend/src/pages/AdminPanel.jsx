@@ -44,7 +44,9 @@ function DayChart({ title, data }) {
             key={day.date}
             className="min-w-0 flex-1 overflow-hidden text-center font-mono text-[9px] leading-none"
           >
-            {index % 2 === 0 || index === data.length - 1 ? day.date.slice(5) : ""}
+            {index % 2 === 0 || index === data.length - 1
+              ? day.date.slice(5)
+              : ""}
           </span>
         ))}
       </div>
@@ -88,7 +90,7 @@ const AdminPanel = () => {
         ["Total users", stats.total_users],
         ["Total urls", stats.total_links],
         ["Custom aliases", stats.custom_alias_links],
-        ["Expiring urls", stats.expiring_links],
+        ["Expired urls", stats.expiring_links],
         ["Urls last 7 days", stats.links_last_7_days],
         ["Users last 7 days", stats.users_last_7_days],
         ["Deleted urls", stats.deleted_links_total],
@@ -133,7 +135,10 @@ const AdminPanel = () => {
             </div>
 
             <div className="mt-8 grid gap-4 lg:grid-cols-2">
-              <DayChart title="Urls created per day" data={stats.links_by_day} />
+              <DayChart
+                title="Urls created per day"
+                data={stats.links_by_day}
+              />
               <DayChart
                 title="Urls deleted per day"
                 data={stats.deletions_by_day}
@@ -253,8 +258,7 @@ const AdminPanel = () => {
                         By {link.username}
                       </span>
                       <span className="whitespace-nowrap bg-black px-2 py-1 text-white">
-                        Deleted{" "}
-                        {dateFormat.format(new Date(link.deleted_at))}
+                        Deleted {dateFormat.format(new Date(link.deleted_at))}
                       </span>
                       <span className="whitespace-nowrap bg-black px-2 py-1 text-white">
                         Created{" "}
