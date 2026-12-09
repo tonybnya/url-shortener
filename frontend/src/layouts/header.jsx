@@ -10,6 +10,7 @@ import {
 } from "../lib/api";
 
 import logoUrl from "../assets/logo.svg";
+import { Spinner } from "../components/Spinner";
 import { Avatar, AvatarFallback, AvatarImage } from "../components/ui/avatar";
 import {
   DropdownMenu,
@@ -98,9 +99,12 @@ export function Header() {
           </nav>
           {authPending ? (
             <span
-              aria-hidden="true"
-              className="size-10 animate-pulse border-[3px] border-black bg-[#F0F0F0]"
-            />
+              role="status"
+              aria-label="Loading your account"
+              className="inline-flex size-10 items-center justify-center border-[3px] border-black"
+            >
+              <Spinner size={16} />
+            </span>
           ) : !user ? (
             <Link
               to="/auth"

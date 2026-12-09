@@ -3,6 +3,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { Spinner } from "../components/Spinner";
 import { login, register, saveAccessToken } from "../lib/api";
 import { focusClass, primaryButtonClass, inputClass } from "../lib/classes";
 
@@ -259,13 +260,16 @@ const Auth = () => {
           disabled={submitting}
           className={`${primaryButtonClass} cursor-pointer mt-8 w-full disabled:cursor-not-allowed disabled:border-[#CCCCCC] disabled:bg-[#F5F5F5] disabled:text-black`}
         >
-          {submitting
-            ? mode === "signup"
-              ? "Creating account..."
-              : "Checking..."
-            : mode === "signup"
-              ? "Create account"
-              : "Log in"}
+          {submitting ? (
+            <span className="inline-flex items-center gap-2">
+              <Spinner size={14} />
+              {mode === "signup" ? "Creating account..." : "Checking..."}
+            </span>
+          ) : mode === "signup" ? (
+            "Create account"
+          ) : (
+            "Log in"
+          )}
         </button>
       </form>
     </section>
