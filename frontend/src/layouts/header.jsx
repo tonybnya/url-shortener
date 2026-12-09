@@ -3,11 +3,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 
-import {
-  clearAccessToken,
-  getAccessToken,
-  getCurrentUser,
-} from "../lib/api";
+import { clearAccessToken, getAccessToken, getCurrentUser } from "../lib/api";
 
 import logoUrl from "../assets/logo.svg";
 import { Spinner } from "../components/Spinner";
@@ -146,7 +142,7 @@ export function Header() {
                     {user.username}
                   </DropdownMenuLabel>
                 </DropdownMenuGroup>
-                <DropdownMenuSeparator className="h-[3px] bg-black" />
+                <DropdownMenuSeparator className="h-0.75 bg-black" />
                 <DropdownMenuItem
                   render={<Link to="/dashboard" />}
                   className="cursor-pointer rounded-none px-3 py-2 text-sm font-semibold uppercase tracking-[0.15em] hover:bg-black hover:text-white focus:bg-black focus:text-white"
