@@ -20,7 +20,7 @@ import {
 
 const navLinkClass = ({ isActive }) =>
   [
-    "px-2 py-2 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-black hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0000FF] sm:px-3 sm:text-sm",
+    "inline-flex h-10 items-center px-3 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-black hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0000FF] sm:text-sm",
     isActive ? "bg-black text-white" : "text-black",
   ].join(" ");
 
@@ -85,12 +85,11 @@ export function Header() {
 
         <div className="flex items-center gap-2 sm:gap-4">
           <nav aria-label="Primary" className="flex items-center">
-            <NavLink to="/" end className={navLinkClass}>
-              Home
-            </NavLink>
-            <NavLink to="/dashboard" className={navLinkClass}>
-              Dashboard
-            </NavLink>
+            {user && (
+              <NavLink to="/dashboard" className={navLinkClass}>
+                Dashboard
+              </NavLink>
+            )}
             {user?.is_admin && (
               <span className="hidden sm:inline">
                 <NavLink to="/admin" className={navLinkClass}>
@@ -110,7 +109,7 @@ export function Header() {
           ) : !user ? (
             <Link
               to="/auth"
-              className="border-[3px] border-black bg-black px-3 py-2 text-xs font-semibold uppercase tracking-[0.15em] text-white hover:bg-white hover:text-black active:border-[5px] focus-visible:outline-2 focus-visible:outline-[#0000FF] sm:px-4 sm:text-sm"
+              className="inline-flex h-10 items-center border-[3px] border-black bg-black px-3 text-xs font-semibold uppercase tracking-[0.15em] text-white hover:bg-white hover:text-black active:border-[5px] focus-visible:outline-2 focus-visible:outline-[#0000FF] sm:text-sm"
             >
               Log in
             </Link>
@@ -118,12 +117,12 @@ export function Header() {
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label="Account menu"
-                className="inline-flex cursor-pointer items-center gap-3 overflow-hidden focus-visible:outline-2 focus-visible:outline-[#0000FF]"
+                className="inline-flex h-10 cursor-pointer items-center gap-3 overflow-hidden px-3 focus-visible:outline-2 focus-visible:outline-[#0000FF]"
               >
                 <span className="hidden max-w-32 truncate text-sm font-semibold uppercase tracking-wide sm:inline">
                   {user.username}
                 </span>
-                <Avatar className="size-10 rounded-none after:rounded-none after:border-transparent">
+                <Avatar className="size-8 rounded-none after:rounded-none after:border-transparent">
                   <AvatarImage
                     src={user.profile_pic}
                     className="rounded-none"
