@@ -50,8 +50,7 @@ export async function login({ username, password }) {
 
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    const detail =
-      typeof data?.detail === "string" ? data.detail : null;
+    const detail = typeof data?.detail === "string" ? data.detail : null;
     throw new Error(detail ?? `Login failed (${response.status})`);
   }
   return data;
@@ -71,8 +70,7 @@ export async function register({ username, password }) {
 
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    const detail =
-      typeof data?.detail === "string" ? data.detail : null;
+    const detail = typeof data?.detail === "string" ? data.detail : null;
     throw new Error(detail ?? `Signup failed (${response.status})`);
   }
   return data;
