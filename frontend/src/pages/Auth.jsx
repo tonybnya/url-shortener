@@ -4,10 +4,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { login, register, saveAccessToken } from "../lib/api";
-import { focusClass, primaryButtonClass } from "../lib/classes";
-
-const inputClass =
-  "mt-1 w-full border-[3px] border-black bg-[#F0F0F0] px-3 py-2.5 font-mono text-[15px] text-black outline-none hover:bg-[#E8E8E8] focus:border-[5px] focus:bg-white";
+import { focusClass, primaryButtonClass, inputClass } from "../lib/classes";
 
 const Auth = () => {
   const navigate = useNavigate();

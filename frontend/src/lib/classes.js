@@ -7,4 +7,7 @@ const secondaryButtonClass =
 const focusClass =
   "focus-visible:outline-2 focus-visible:outline-[#0000FF] focus-visible:-outline-offset-2";
 
-export { primaryButtonClass, secondaryButtonClass, focusClass };
+const inputClass =
+  "mt-1 w-full border-[3px] border-black bg-[#F0F0F0] px-3 py-2.5 font-mono text-[15px] text-black outline-none hover:bg-[#E8E8E8] focus:border-[5px] focus:bg-white";
+
+export { primaryButtonClass, secondaryButtonClass, focusClass, inputClass };
