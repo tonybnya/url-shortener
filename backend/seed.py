@@ -9,9 +9,9 @@ import secrets
 from datetime import UTC, datetime, timedelta
 
 from faker import Faker
-from sqlmodel import Session, select
+from sqlmodel import SQLModel, Session, select
 
-from database import create_db_and_tables, engine
+from database import create_db_and_tables, engine, is_sqlite
 from models import DeletedUrl, Url, User
 from routers.urls import generate_short_code, hash_long_url
 from security import hash_password
@@ -26,6 +26,18 @@ def positive_int(value: str) -> int:
     if number < 1:
         raise argparse.ArgumentTypeError("must be a positive integer")
     return number
+
+
+def reset_database() -> None:
+    # Guardrail: seed.py targets local SQLite. Refuse Postgres (production)
+    # so a stray --reset can never wipe the live database.
+    if not is_sqlite:
+        raise SystemExit(
+            "Refusing to reset a non-SQLite database. "
+            "Unset DATABASE_URL or point it at a local SQLite file."
+        )
+    SQLModel.metadata.drop_all(engine)
+    create_db_and_tables()
 
 
 def unique_username(fake: Faker, used: set[str]) -> str:
@@ -200,12 +212,20 @@ def main() -> None:
         help="number of deleted URLs to seed",
     )
     parser.add_argument(
+        "--reset",
+        action="store_true",
+        help="drop all tables and recreate them before seeding (SQLite only)",
+    )
+    parser.add_argument(
         "--list", action="store_true", help="list all users and their credentials"
     )
     parser.add_argument(
         "--show", metavar="USERNAME", help="show one user's credentials"
     )
     args = parser.parse_args()
+
+    if args.reset:
+        reset_database()
 
     if args.users is not None or args.urls is not None:
         if args.users is None or args.urls is None:
@@ -214,13 +234,16 @@ def main() -> None:
         list_credentials()
     elif args.num_deleted:
         seed(num_deleted=args.num_deleted)
+    elif args.reset:
+        print("Database reset.")
     elif args.show:
         show_credentials(args.show)
     elif args.list:
         list_credentials()
     else:
         parser.error(
-            "provide --users and --urls, --del <num>, --list, or --show USERNAME"
+            "provide --users and --urls, --del <num>, --reset, "
+            "--list, or --show USERNAME"
         )
 
 

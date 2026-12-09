@@ -256,3 +256,62 @@ def test_seed_del_flag_via_cli(client, monkeypatch):
 
     with Session(engine) as session:
         assert len(session.scalars(select(DeletedUrl)).all()) == 3
+
+
+def test_reset_database_clears_all_tables(client):
+    from seed import reset_database, seed
+
+    seed(num_users=2, urls_per_user=3, num_deleted=2)
+
+    reset_database()
+
+    with Session(engine) as session:
+        assert session.scalars(select(User)).all() == []
+        assert session.scalars(select(Url)).all() == []
+        assert session.scalars(select(DeletedUrl)).all() == []
+
+
+def test_reset_refuses_non_sqlite_database(client, monkeypatch):
+    import seed as seed_module
+
+    seed_module.seed(num_users=1, urls_per_user=1)
+    monkeypatch.setattr(seed_module, "is_sqlite", False)
+
+    with pytest.raises(SystemExit):
+        seed_module.reset_database()
+
+    with Session(engine) as session:
+        assert len(session.scalars(select(User)).all()) == 1
+
+
+def test_cli_reset_alone_clears_database(client, monkeypatch):
+    import sys
+
+    import seed as seed_module
+
+    seed_module.seed(num_users=2, urls_per_user=2, num_deleted=2)
+    monkeypatch.setattr(sys, "argv", ["seed.py", "--reset"])
+    seed_module.main()
+
+    with Session(engine) as session:
+        assert session.scalars(select(User)).all() == []
+        assert session.scalars(select(DeletedUrl)).all() == []
+
+
+def test_cli_reset_then_seed_replaces_everything(client, monkeypatch):
+    import sys
+
+    import seed as seed_module
+
+    seed_module.seed(num_users=3, urls_per_user=3, num_deleted=3)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["seed.py", "--reset", "--users", "1", "--urls", "2", "--del", "2"],
+    )
+    seed_module.main()
+
+    with Session(engine) as session:
+        assert len(session.scalars(select(User)).all()) == 1
+        assert len(session.scalars(select(Url)).all()) == 2
+        assert len(session.scalars(select(DeletedUrl)).all()) == 2
