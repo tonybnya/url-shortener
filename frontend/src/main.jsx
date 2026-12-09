@@ -17,7 +17,7 @@ createRoot(document.getElementById('root')).render(
           background: '#fff',
           color: '#000',
           fontFamily: "'Space Mono', monospace",
-          width: '26rem',
+          width: 'min(26rem, calc(100vw - 2rem))',
         },
       }}
     />

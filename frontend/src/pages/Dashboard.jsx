@@ -293,7 +293,7 @@ const Dashboard = () => {
             >
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-display text-xl uppercase leading-none">
+                  <p className="truncate font-display text-lg uppercase leading-none sm:text-xl">
                     {url.title || "Untitled link"}
                   </p>
 
@@ -313,24 +313,24 @@ const Dashboard = () => {
                     {url.long_url}
                   </p>
 
-                  <p className="mt-3 flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.15em]">
-                    <span className="bg-black px-2 py-1 text-white">
+                  <p className="mt-3 flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-[0.15em] sm:text-[11px]">
+                    <span className="whitespace-nowrap bg-black px-2 py-1 text-white">
                       Created {dateFormat.format(new Date(url.created_at))}
                     </span>
-                    <span className="bg-black px-2 py-1 text-white">
+                    <span className="whitespace-nowrap bg-black px-2 py-1 text-white">
                       {url.expires_at
                         ? `Expires ${dateTimeFormat.format(new Date(url.expires_at))}`
                         : "Never expires"}
                     </span>
                     {url.is_custom_alias && (
-                      <span className="bg-black px-2 py-1 text-white">
+                      <span className="whitespace-nowrap bg-black px-2 py-1 text-white">
                         Custom alias
                       </span>
                     )}
                   </p>
                 </div>
 
-                <div className="flex shrink-0 gap-2">
+                <div className="flex w-full shrink-0 justify-end gap-2 sm:w-auto">
                   <button
                     type="button"
                     onClick={() =>
