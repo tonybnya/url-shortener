@@ -13,6 +13,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, status
 from fastapi.responses import RedirectResponse
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
@@ -20,7 +21,7 @@ from cache import get_cached, set_cached
 from database import SessionDep
 from models import Url
 from routers.auth import CurrentUser
-from schemas import UrlCreate, UrlRead
+from schemas import UrlCreate, UrlPage, UrlRead
 
 router = APIRouter(prefix="/urls", tags=["urls"])
 
@@ -112,9 +113,7 @@ def create_url(url_data: UrlCreate, user: CurrentUser, session: SessionDep) -> U
 
         existing_url = find_standard_url(session, user.user_id, url_hash)
         if existing_url is not None:
-            set_cached(
-                cache_key, existing_url.short_code, LONG_URL_CACHE_TTL_SECONDS
-            )
+            set_cached(cache_key, existing_url.short_code, LONG_URL_CACHE_TTL_SECONDS)
             return apply_title(session, existing_url, url_data.title)
 
     attempts = 1 if custom_alias else MAX_CODE_ATTEMPTS
@@ -151,21 +150,32 @@ def create_url(url_data: UrlCreate, user: CurrentUser, session: SessionDep) -> U
     )
 
 
-@router.get("", response_model=list[UrlRead])
+@router.get("", response_model=UrlPage)
 def list_urls(
     user: CurrentUser,
     session: SessionDep,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
-) -> list[Url]:
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> UrlPage:
     purge_expired_urls(session, user_id=user.user_id)
-    return list(
+    total = (
+        session.scalar(
+            select(func.count())
+            .select_from(Url)
+            .where(col(Url.user_id) == user.user_id)
+        )
+        or 0
+    )
+    items = list(
         session.scalars(
             select(Url)
             .where(Url.user_id == user.user_id)
             .order_by(col(Url.created_at).desc())
+            .offset(offset)
             .limit(limit)
         ).all()
     )
+    return UrlPage(items=items, total=total)
 
 
 @router.get("/{short_code}")

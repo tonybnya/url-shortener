@@ -76,3 +76,8 @@ class UrlRead(SQLModel):
     user_id: UUID
     expires_at: datetime | None
     created_at: datetime
+
+
+class UrlPage(SQLModel):
+    items: list[UrlRead]
+    total: int

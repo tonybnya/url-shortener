@@ -80,10 +80,11 @@ export async function register({ username, password }) {
   return data;
 }
 
-export async function listUrls() {
+export async function listUrls({ limit = 50, offset = 0 } = {}) {
+  const params = new URLSearchParams({ limit, offset });
   let response;
   try {
-    response = await fetch(`${API_BASE_URL}/api/v1/urls`, {
+    response = await fetch(`${API_BASE_URL}/api/v1/urls?${params}`, {
       headers: { Authorization: `Bearer ${getAccessToken()}` },
     });
   } catch {

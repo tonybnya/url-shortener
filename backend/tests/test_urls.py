@@ -51,7 +51,7 @@ def test_create_short_url_with_title(client):
     assert response.json()["title"] == "My Page"
 
     listed = client.get(f"{BASE}/urls", headers=headers)
-    assert listed.json()[0]["title"] == "My Page"
+    assert listed.json()["items"][0]["title"] == "My Page"
 
 
 def test_create_short_url_title_defaults_to_None(client):
@@ -174,7 +174,7 @@ def test_list_purges_expired_rows(client):
         session.commit()
 
     response = client.get(f"{BASE}/urls", headers=headers)
-    assert [u["short_code"] for u in response.json()] == [live_code]
+    assert [u["short_code"] for u in response.json()["items"]] == [live_code]
 
     with Session(engine) as session:
         assert session.get(Url, expired_code) is None
@@ -218,7 +218,8 @@ def test_list_returns_only_own_urls(client):
     response = client.get(f"{BASE}/urls", headers=tony)
 
     assert response.status_code == 200
-    assert len(response.json()) == 2
+    assert response.json()["total"] == 2
+    assert len(response.json()["items"]) == 2
 
 
 def test_create_same_long_url_twice_returns_same_short_code(client, monkeypatch):
@@ -234,7 +235,7 @@ def test_create_same_long_url_twice_returns_same_short_code(client, monkeypatch)
     assert len(store) == 1
 
     listed = client.get(f"{BASE}/urls", headers=headers)
-    assert len(listed.json()) == 1
+    assert listed.json()["total"] == 1
 
 
 def test_repeat_standard_submission_updates_title(client):
@@ -247,8 +248,8 @@ def test_repeat_standard_submission_updates_title(client):
     assert second.json()["title"] == "New title"
 
     listed = client.get(f"{BASE}/urls", headers=headers)
-    assert len(listed.json()) == 1
-    assert listed.json()[0]["title"] == "New title"
+    assert listed.json()["total"] == 1
+    assert listed.json()["items"][0]["title"] == "New title"
 
 
 def test_plain_create_after_custom_alias_gets_own_standard_code(client):
@@ -277,7 +278,7 @@ def test_alias_and_expiring_duplicates_are_separate_rows(client):
     assert len(codes) == 3
 
     listed = client.get(f"{BASE}/urls", headers=headers)
-    assert len(listed.json()) == 3
+    assert listed.json()["total"] == 3
 
 
 def test_standard_duplicate_row_violates_unique_constraint(client):
@@ -316,8 +317,27 @@ def test_create_same_long_url_for_different_users_gets_own_codes(client):
     bob_code = create_url(client, bob).json()["short_code"]
 
     assert tony_code != bob_code
-    assert len(client.get(f"{BASE}/urls", headers=tony).json()) == 1
-    assert len(client.get(f"{BASE}/urls", headers=bob).json()) == 1
+    assert client.get(f"{BASE}/urls", headers=tony).json()["total"] == 1
+    assert client.get(f"{BASE}/urls", headers=bob).json()["total"] == 1
+
+
+def test_list_paginates_with_limit_and_offset(client):
+    headers = auth_headers(client)
+    for index in range(3):
+        create_url(client, headers, long_url=f"https://example.com/page-{index}")
+
+    first = client.get(f"{BASE}/urls", params={"limit": 2}, headers=headers).json()
+    second = client.get(
+        f"{BASE}/urls", params={"limit": 2, "offset": 2}, headers=headers
+    ).json()
+
+    assert first["total"] == 3
+    assert len(first["items"]) == 2
+    assert second["total"] == 3
+    assert len(second["items"]) == 1
+    assert not {item["short_code"] for item in first["items"]} & {
+        item["short_code"] for item in second["items"]
+    }
 
 
 def test_create_requires_auth(client):

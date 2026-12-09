@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Spinner } from "../components/Spinner";
 import { createUrl, getShortUrl, listUrls } from "../lib/api";
 import { focusClass, inputClass, primaryButtonClass } from "../lib/classes";
+
+const PAGE_SIZE = 5;
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const dateTimeFormat = new Intl.DateTimeFormat(undefined, {
@@ -11,8 +13,29 @@ const dateTimeFormat = new Intl.DateTimeFormat(undefined, {
   timeStyle: "short",
 });
 
+// Page numbers to render, with "gap-N" markers where an ellipsis goes.
+function pageNumbers(current, totalPages) {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, index) => index + 1);
+  }
+
+  const visible = [...new Set([1, current - 1, current, current + 1, totalPages])]
+    .filter((page) => page >= 1 && page <= totalPages)
+    .sort((a, b) => a - b);
+
+  return visible.flatMap((page, index) => {
+    const previous = visible[index - 1];
+    return previous !== undefined && page - previous > 1
+      ? [`gap-${page}`, page]
+      : [page];
+  });
+}
+
 const Dashboard = () => {
   const [urls, setUrls] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [reloadKey, setReloadKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState(null);
@@ -21,14 +44,22 @@ const Dashboard = () => {
   const [alias, setAlias] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
   const [copiedCode, setCopiedCode] = useState(null);
+  const listTop = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
-    listUrls()
+    listUrls({ limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE })
       .then((data) => {
-        if (!cancelled) {
-          setUrls(data);
+        if (cancelled) {
+          return;
         }
+        const totalPages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
+        if (page > totalPages) {
+          setPage(totalPages);
+          return;
+        }
+        setUrls(data.items);
+        setTotal(data.total);
       })
       .catch((err) => {
         if (!cancelled) {
@@ -43,7 +74,17 @@ const Dashboard = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [page, reloadKey]);
+
+  const goToPage = (next) => {
+    if (next === page) {
+      return;
+    }
+    setPage(next);
+    setLoading(true);
+    setError(null);
+    listTop.current?.scrollIntoView({ block: "start" });
+  };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -57,20 +98,19 @@ const Dashboard = () => {
 
     setCreating(true);
     try {
-      const created = await createUrl({
+      await createUrl({
         long_url: longUrl.trim(),
         title: title.trim() || undefined,
         custom_alias: alias.trim() || undefined,
         expires_at: expires ? expires.toISOString() : undefined,
       });
-      setUrls((current) => [
-        created,
-        ...current.filter((url) => url.short_code !== created.short_code),
-      ]);
       setLongUrl("");
       setTitle("");
       setAlias("");
       setExpiresAt("");
+      setPage(1);
+      setLoading(true);
+      setReloadKey((key) => key + 1);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -90,11 +130,13 @@ const Dashboard = () => {
     }
   };
 
+  const totalPages = Math.ceil(total / PAGE_SIZE);
+
   return (
     <section className="py-10">
       <h1 className="font-display text-5xl uppercase leading-none">Your links.</h1>
       <p className="mt-3 font-mono text-sm uppercase tracking-[0.15em]">
-        {urls.length} saved
+        {total} saved
       </p>
 
       <ErrorMessage className="mt-6">{error}</ErrorMessage>
@@ -209,7 +251,10 @@ const Dashboard = () => {
         </div>
       </form>
 
-      <div className="mt-12 flex items-end justify-between gap-4 border-b-[3px] border-black pb-3">
+      <div
+        ref={listTop}
+        className="mt-12 flex scroll-mt-24 items-end justify-between gap-4 border-b-[3px] border-black pb-3"
+      >
         <h2 className="font-display text-2xl uppercase leading-none">
           Saved links
         </h2>
@@ -283,6 +328,39 @@ const Dashboard = () => {
             </li>
           ))}
         </ul>
+      )}
+
+      {!loading && totalPages > 1 && (
+        <nav
+          aria-label="Pagination"
+          className="mt-6 flex flex-wrap items-center gap-2"
+        >
+          {pageNumbers(page, totalPages).map((item) =>
+            typeof item === "number" ? (
+              <button
+                key={item}
+                type="button"
+                onClick={() => goToPage(item)}
+                aria-current={item === page ? "page" : undefined}
+                className={`border-[3px] border-black px-3 py-2 font-mono text-sm ${focusClass} ${
+                  item === page
+                    ? "bg-black text-white"
+                    : "bg-white hover:bg-black hover:text-white"
+                }`}
+              >
+                {item}
+              </button>
+            ) : (
+              <span
+                key={item}
+                aria-hidden="true"
+                className="px-1 font-mono text-sm"
+              >
+                …
+              </span>
+            ),
+          )}
+        </nav>
       )}
     </section>
   );
