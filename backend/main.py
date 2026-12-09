@@ -7,6 +7,7 @@ Author      : @tonybnya
 import asyncio
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -77,6 +78,6 @@ async def health():
     return {"status": "ok"}
 
 
-@app.get("/")
-async def root():
-    return {"message": "Hello, from URL Shortener API"}
+# Low-priority: API routes win, then static files, then index.html for SPA
+# deep links. Requires a built frontend in backend/dist (see frontend build).
+app.frontend("/", directory=Path(__file__).resolve().parent / "dist")

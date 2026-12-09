@@ -15,6 +15,8 @@ os.environ["DATABASE_URL"] = (
 )
 # Empty REDIS_URL keeps tests on the in-memory limiter (no network, no prod keys).
 os.environ["REDIS_URL"] = ""
+# Skip the app.frontend dist check in tests; the build output is not committed.
+os.environ.setdefault("FASTAPI_ENV", "development")
 
 
 @pytest.fixture

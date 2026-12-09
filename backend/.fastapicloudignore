@@ -1,0 +1,6 @@
+database.db
+*.db
+tests/
+.ruff_cache/
+# .gitignore excludes dist/ (Python build dir); this one holds the frontend.
+!dist/
