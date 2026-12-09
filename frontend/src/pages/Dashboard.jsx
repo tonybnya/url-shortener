@@ -1,5 +1,291 @@
+import { useEffect, useState } from "react";
+
+import { ErrorMessage } from "../components/ErrorMessage";
+import { Spinner } from "../components/Spinner";
+import { createUrl, getShortUrl, listUrls } from "../lib/api";
+import { focusClass, inputClass, primaryButtonClass } from "../lib/classes";
+
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const dateTimeFormat = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
 const Dashboard = () => {
-  return <div>Dashboard</div>;
+  const [urls, setUrls] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState(null);
+  const [longUrl, setLongUrl] = useState("");
+  const [title, setTitle] = useState("");
+  const [alias, setAlias] = useState("");
+  const [expiresAt, setExpiresAt] = useState("");
+  const [copiedCode, setCopiedCode] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    listUrls()
+      .then((data) => {
+        if (!cancelled) {
+          setUrls(data);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err.message);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setError(null);
+
+    const expires = expiresAt ? new Date(expiresAt) : null;
+    if (expires && expires <= new Date()) {
+      setError("Expiry date must be in the future.");
+      return;
+    }
+
+    setCreating(true);
+    try {
+      const created = await createUrl({
+        long_url: longUrl.trim(),
+        title: title.trim() || undefined,
+        custom_alias: alias.trim() || undefined,
+        expires_at: expires ? expires.toISOString() : undefined,
+      });
+      setUrls((current) => [
+        created,
+        ...current.filter((url) => url.short_code !== created.short_code),
+      ]);
+      setLongUrl("");
+      setTitle("");
+      setAlias("");
+      setExpiresAt("");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleCopy = async (shortCode) => {
+    try {
+      await navigator.clipboard.writeText(getShortUrl(shortCode));
+      setCopiedCode(shortCode);
+      setTimeout(() => {
+        setCopiedCode((current) => (current === shortCode ? null : current));
+      }, 2000);
+    } catch {
+      setError("Could not copy the link. Copy it from the address bar instead.");
+    }
+  };
+
+  return (
+    <section className="py-10">
+      <h1 className="font-display text-5xl uppercase leading-none">Your links.</h1>
+      <p className="mt-3 font-mono text-sm uppercase tracking-[0.15em]">
+        {urls.length} saved
+      </p>
+
+      <ErrorMessage className="mt-6">{error}</ErrorMessage>
+
+      <form
+        onSubmit={handleSubmit}
+        className="mt-8 border-[3px] border-black bg-white p-6"
+      >
+        <h2 className="font-display text-2xl uppercase leading-none">
+          Shorten a link
+        </h2>
+
+        <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="longUrl"
+              className="font-display text-sm uppercase leading-none"
+            >
+              Long url
+            </label>
+            <input
+              id="longUrl"
+              name="longUrl"
+              type="url"
+              required
+              maxLength={2048}
+              value={longUrl}
+              onChange={(event) => setLongUrl(event.target.value)}
+              placeholder="https://example.com/very/long/path"
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="title"
+              className="font-display text-sm uppercase leading-none"
+            >
+              Title (optional)
+            </label>
+            <input
+              id="title"
+              name="title"
+              type="text"
+              maxLength={100}
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="Summer sale page"
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="alias"
+              className="font-display text-sm uppercase leading-none"
+            >
+              Custom alias (optional)
+            </label>
+            <input
+              id="alias"
+              name="alias"
+              type="text"
+              minLength={6}
+              maxLength={6}
+              pattern="[A-Za-z0-9_\-]{6}"
+              title="Exactly 6 letters, digits, dashes, or underscores"
+              value={alias}
+              onChange={(event) => setAlias(event.target.value)}
+              placeholder="mylink"
+              className={inputClass}
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="expiresAt"
+              className="font-display text-sm uppercase leading-none"
+            >
+              Expires at (optional)
+            </label>
+            <input
+              id="expiresAt"
+              name="expiresAt"
+              type="datetime-local"
+              value={expiresAt}
+              onChange={(event) => setExpiresAt(event.target.value)}
+              className={inputClass}
+            />
+          </div>
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center gap-4">
+          <button
+            type="submit"
+            disabled={creating}
+            className={`${primaryButtonClass} cursor-pointer disabled:cursor-not-allowed disabled:border-[#CCCCCC] disabled:bg-[#F5F5F5] disabled:text-black`}
+          >
+            {creating ? (
+              <span className="inline-flex items-center gap-2">
+                <Spinner size={14} />
+                Creating...
+              </span>
+            ) : (
+              "Create link"
+            )}
+          </button>
+          <p className="font-mono text-xs">
+            Alias: 6 letters, digits, dash, or underscore. Re-submitting the same
+            url returns the existing link.
+          </p>
+        </div>
+      </form>
+
+      <div className="mt-12 flex items-end justify-between gap-4 border-b-[3px] border-black pb-3">
+        <h2 className="font-display text-2xl uppercase leading-none">
+          Saved links
+        </h2>
+      </div>
+
+      {loading ? (
+        <p
+          role="status"
+          className="mt-6 flex items-center gap-3 border-[3px] border-black bg-white px-4 py-3 font-mono text-sm"
+        >
+          <Spinner size={16} />
+          Loading your links...
+        </p>
+      ) : urls.length === 0 ? (
+        <p className="mt-6 border-[3px] border-black bg-white p-6 font-mono text-sm">
+          Nothing here yet. Paste a url above and it will show up in this list.
+        </p>
+      ) : (
+        <ul className="mt-6 border-[3px] border-black bg-white">
+          {urls.map((url) => (
+            <li
+              key={url.short_code}
+              className="border-b-[3px] border-black p-5 last:border-b-0"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-display text-xl uppercase leading-none">
+                    {url.title || "Untitled link"}
+                  </p>
+
+                  <a
+                    href={getShortUrl(url.short_code)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-3 inline-block font-mono text-sm font-bold text-[#0000FF] underline decoration-[3px] underline-offset-4"
+                  >
+                    {url.short_code}
+                  </a>
+
+                  <p
+                    title={url.long_url}
+                    className="mt-2 truncate font-mono text-xs"
+                  >
+                    {url.long_url}
+                  </p>
+
+                  <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] uppercase tracking-[0.15em]">
+                    <span>Created {dateFormat.format(new Date(url.created_at))}</span>
+                    <span>
+                      {url.expires_at
+                        ? `Expires ${dateTimeFormat.format(new Date(url.expires_at))}`
+                        : "Never expires"}
+                    </span>
+                    {url.is_custom_alias && (
+                      <span className="bg-black px-2 py-1 text-white">
+                        Custom alias
+                      </span>
+                    )}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleCopy(url.short_code)}
+                  aria-label={`Copy short link for ${url.title || url.short_code}`}
+                  className={`shrink-0 border-[3px] border-black bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-black hover:text-white active:border-[5px] ${focusClass}`}
+                >
+                  {copiedCode === url.short_code ? "Copied" : "Copy"}
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
 };
 
 export default Dashboard;

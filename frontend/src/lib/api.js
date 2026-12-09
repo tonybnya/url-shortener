@@ -37,6 +37,11 @@ export async function getCurrentUser() {
   }
 }
 
+function toError(data, fallback) {
+  const detail = typeof data?.detail === "string" ? data.detail : null;
+  return new Error(detail ?? fallback);
+}
+
 export async function login({ username, password }) {
   let response;
   try {
@@ -51,8 +56,7 @@ export async function login({ username, password }) {
 
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    const detail = typeof data?.detail === "string" ? data.detail : null;
-    throw new Error(detail ?? `Login failed (${response.status})`);
+    throw toError(data, `Login failed (${response.status})`);
   }
   return data;
 }
@@ -71,8 +75,50 @@ export async function register({ username, password }) {
 
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    const detail = typeof data?.detail === "string" ? data.detail : null;
-    throw new Error(detail ?? `Signup failed (${response.status})`);
+    throw toError(data, `Signup failed (${response.status})`);
   }
   return data;
+}
+
+export async function listUrls() {
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/api/v1/urls`, {
+      headers: { Authorization: `Bearer ${getAccessToken()}` },
+    });
+  } catch {
+    throw new Error("Could not reach the server. Try again later.");
+  }
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw toError(data, `Could not load your links (${response.status})`);
+  }
+  return data;
+}
+
+export async function createUrl({ long_url, title, custom_alias, expires_at }) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/api/v1/urls`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${getAccessToken()}`,
+      },
+      body: JSON.stringify({ long_url, title, custom_alias, expires_at }),
+    });
+  } catch {
+    throw new Error("Could not reach the server. Try again later.");
+  }
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw toError(data, `Could not create the link (${response.status})`);
+  }
+  return data;
+}
+
+export function getShortUrl(shortCode) {
+  return `${API_BASE_URL}/api/v1/urls/${shortCode}`;
 }
