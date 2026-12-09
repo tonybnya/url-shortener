@@ -150,7 +150,7 @@ export function Header() {
                 <span className="hidden max-w-32 truncate text-sm font-semibold uppercase tracking-wide sm:inline">
                   {user.username}
                 </span>
-                <Avatar className="size-8 rounded-none after:rounded-none after:border-transparent">
+                <Avatar className="size-10 rounded-none after:rounded-none after:border-transparent">
                   <AvatarImage
                     src={user.profile_pic}
                     className="rounded-none"
