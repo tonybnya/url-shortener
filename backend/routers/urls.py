@@ -140,6 +140,105 @@ def _clean_text(value: str) -> str:
     return " ".join(value.split())
 
 
+_STOPWORDS = {
+    "a",
+    "an",
+    "and",
+    "are",
+    "as",
+    "at",
+    "by",
+    "com",
+    "default",
+    "for",
+    "from",
+    "html",
+    "htm",
+    "in",
+    "index",
+    "io",
+    "is",
+    "net",
+    "of",
+    "on",
+    "org",
+    "php",
+    "the",
+    "to",
+    "with",
+    "www",
+}
+
+
+def _fit_alias(base: str, extra: str) -> str:
+    fitted = base
+    index = 0
+    while len(fitted) < 6 and extra:
+        fitted += extra[index % len(extra)]
+        index += 1
+    while len(fitted) < 6:
+        fitted += "1"
+    return fitted[:6]
+
+
+def generate_alias_suggestions(
+    url: str,
+    title: str,
+    taken_lower: frozenset[str] | set[str] = frozenset(),
+    limit: int = 3,
+) -> list[str]:
+    import re
+
+    parsed = urllib.parse.urlparse(url)
+    host_words = [
+        word
+        for word in re.findall(r"[a-z0-9]+", parsed.netloc.lower())
+        if word not in _STOPWORDS and len(word) >= 2
+    ]
+    path_words = [
+        word
+        for word in re.findall(r"[a-z0-9]+", parsed.path.lower())
+        if word not in _STOPWORDS and len(word) >= 2
+    ]
+    title_words = [
+        word
+        for word in re.findall(r"[a-z0-9]+", title.lower())
+        if word not in _STOPWORDS and len(word) >= 2
+    ]
+    words = title_words + path_words + host_words
+    if not words:
+        return []
+
+    joined = "".join(words)
+    longest = max(words, key=len)
+    host_stem = host_words[0] if host_words else ""
+    bases = [
+        "".join(words[:2]),
+        longest,
+        "".join(words[:3]),
+        host_stem,
+        words[0],
+    ]
+
+    suggestions: list[str] = []
+    seen: set[str] = set()
+    for base in bases:
+        if not base:
+            continue
+        candidate = _fit_alias(base[:6] if len(base) > 6 else base, joined)
+        if (
+            candidate in seen
+            or candidate in RESERVED_ALIASES
+            or candidate.lower() in taken_lower
+        ):
+            continue
+        seen.add(candidate)
+        suggestions.append(candidate)
+        if len(suggestions) >= limit:
+            break
+    return suggestions
+
+
 def classify_tags(url: str, title: str, description: str) -> list[str]:
     haystack = f"{url} {title} {description}".lower()
     scored = []
@@ -210,7 +309,9 @@ def fetch_url_text(url: str) -> str:
 
 
 @router.post("/preview", response_model=UrlPreview)
-def preview_url(data: UrlPreviewRequest, user: CurrentUser) -> UrlPreview:
+def preview_url(
+    data: UrlPreviewRequest, user: CurrentUser, session: SessionDep
+) -> UrlPreview:
     url = str(data.url)
     _assert_public_url(url)
     try:
@@ -219,7 +320,19 @@ def preview_url(data: UrlPreviewRequest, user: CurrentUser) -> UrlPreview:
         raise
     except Exception:
         return UrlPreview()
-    return UrlPreview(**extract_preview(html, url))
+    preview = extract_preview(html, url)
+    pool = generate_alias_suggestions(url, preview["title"] or "", limit=10)
+    if pool:
+        taken = {
+            code.lower()
+            for code in session.scalars(
+                select(Url.short_code).where(func.lower(col(Url.short_code)).in_(pool))
+            ).all()
+        }
+        preview["alias_suggestions"] = [
+            code for code in pool if code.lower() not in taken
+        ][:3]
+    return UrlPreview(**preview)
 
 
 @router.post("", response_model=UrlRead, status_code=status.HTTP_201_CREATED)

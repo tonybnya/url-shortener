@@ -115,7 +115,12 @@ def test_preview_endpoint_fetch_failure_returns_empty_preview(client, monkeypatc
     )
 
     assert response.status_code == 200
-    assert response.json() == {"title": None, "description": None, "tags": []}
+    assert response.json() == {
+        "title": None,
+        "description": None,
+        "tags": [],
+        "alias_suggestions": [],
+    }
 
 
 def test_preview_rejects_private_ip_url(client):
@@ -128,3 +133,51 @@ def test_preview_rejects_private_ip_url(client):
     )
 
     assert response.status_code == 422
+
+
+def test_alias_suggestions_are_valid_codes():
+    import re
+
+    from routers.urls import generate_alias_suggestions
+
+    suggestions = generate_alias_suggestions(
+        "https://shop.example.com/summer-sale", "Summer Sale"
+    )
+
+    assert 1 <= len(suggestions) <= 3
+    assert all(re.fullmatch(r"[a-z0-9_-]{6}", code) for code in suggestions)
+
+
+def test_alias_suggestions_skip_reserved_and_taken():
+    from routers.urls import generate_alias_suggestions
+
+    suggestions = generate_alias_suggestions(
+        "https://example.com/health", "Health", taken_lower={"summer"}
+    )
+
+    assert "health" not in suggestions
+    assert "summer" not in suggestions
+
+
+def test_preview_endpoint_includes_alias_suggestions(client, monkeypatch):
+    import routers.urls as urls_module
+
+    monkeypatch.setattr(urls_module, "fetch_url_text", lambda url: OG_HTML)
+    headers = auth_headers(client)
+    create_url = client.post(
+        f"{BASE}/urls",
+        json={"long_url": "https://example.com/taken", "custom_alias": "ogtitl"},
+        headers=headers,
+    )
+    assert create_url.status_code == 201
+
+    response = client.post(
+        f"{BASE}/urls/preview",
+        json={"url": "https://shop.example.com/summer-sale"},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    suggestions = response.json()["alias_suggestions"]
+    assert suggestions
+    assert "ogtitl" not in suggestions

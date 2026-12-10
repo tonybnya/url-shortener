@@ -92,6 +92,7 @@ class UrlPreview(SQLModel):
     title: str | None = None
     description: str | None = None
     tags: list[str] = Field(default_factory=list)
+    alias_suggestions: list[str] = Field(default_factory=list)
 
 
 class TopUserStat(SQLModel):
