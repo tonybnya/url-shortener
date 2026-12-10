@@ -166,7 +166,13 @@ const Dashboard = () => {
     setPreviewLoading(true);
     const result = await previewUrl(value);
     setPreviewLoading(false);
-    if (!result || (!result.title && !result.description && !result.tags?.length)) {
+    if (
+      !result ||
+      (!result.title &&
+        !result.description &&
+        !result.tags?.length &&
+        !result.alias_suggestions?.length)
+    ) {
       return;
     }
     setPreview(result);
@@ -479,6 +485,24 @@ const Dashboard = () => {
               placeholder="myurl1"
               className={inputClass}
             />
+            {preview?.alias_suggestions?.length > 0 && (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <span className="font-mono text-xs uppercase tracking-[0.15em]">
+                  Suggested:
+                </span>
+                {preview.alias_suggestions.map((code) => (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => setAlias(code)}
+                    aria-label={`Use suggested alias ${code}`}
+                    className={`border-[3px] cursor-pointer border-black bg-white px-2 py-1 font-mono text-xs hover:bg-black hover:text-white ${focusClass}`}
+                  >
+                    {code}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="sm:col-span-2">
