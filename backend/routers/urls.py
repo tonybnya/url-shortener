@@ -29,6 +29,7 @@ from schemas import UrlCreate, UrlPage, UrlRead
 router = APIRouter(prefix="/urls", tags=["urls"])
 
 ALPHABET = string.ascii_letters + string.digits
+RESERVED_ALIASES = {"health", "assets", "export"}
 MAX_CODE_ATTEMPTS = 5
 LONG_URL_CACHE_TTL_SECONDS = 60 * 60 * 24
 
@@ -99,10 +100,11 @@ def create_url(
     response: Response,
 ) -> Url:
     custom_alias = url_data.custom_alias
-    # "health" is the /health endpoint at the root, so it can never redirect.
-    # Reject it (any case) as taken before dedupe, with the same 409 the
-    # dashboard already displays for taken codes.
-    if custom_alias is not None and custom_alias.lower() == "health":
+    # "health", "assets" and "export" collide with root-level routes and
+    # paths, so they can never redirect. Reject them (any case) as taken
+    # before dedupe, with the same 409 the dashboard displays for taken
+    # codes.
+    if custom_alias is not None and custom_alias.lower() in RESERVED_ALIASES:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="Short code already exists"
         )

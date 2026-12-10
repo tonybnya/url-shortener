@@ -666,3 +666,17 @@ def test_custom_alias_health_rejected_even_for_existing_long_url(client):
     assert response.status_code == 409
     listed = client.get(f"{BASE}/urls", headers=headers)
     assert listed.json()["total"] == 1
+
+
+def test_custom_alias_assets_and_export_are_rejected_as_taken(client):
+    headers = auth_headers(client)
+
+    for alias in ["assets", "ASSETS", "Assets", "export", "EXPORT", "Export"]:
+        response = create_url(
+            client,
+            headers,
+            long_url=f"https://example.com/{alias.lower()}",
+            custom_alias=alias,
+        )
+        assert response.status_code == 409, alias
+        assert response.json()["detail"] == "Short code already exists"
