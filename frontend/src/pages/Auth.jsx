@@ -76,23 +76,42 @@ const Auth = () => {
     }
   };
 
+  const switchMode = (next) => {
+    setMode(next);
+    setConfirmPassword("");
+    setAgreedToTerms(false);
+    setShowPassword(false);
+    setShowConfirmPassword(false);
+    setError(null);
+  };
+
   return (
     <section className="mx-auto max-w-md py-16">
       <h1 className="mt-3 font-display text-5xl text-center uppercase leading-[1.05]">
         {mode === "login" ? "Log in." : "Sign up."}
       </h1>
+      <p className="mt-3 text-center font-mono text-sm">
+        {mode === "login" ? (
+          <>
+            New to Shortli?{" "}
+            <button
+              type="button"
+              onClick={() => switchMode("signup")}
+              className={`cursor-pointer font-bold text-[#0000FF] underline decoration-[3px] underline-offset-4 ${focusClass}`}
+            >
+              Sign up free
+            </button>{" "}
+            and start shortening urls.
+          </>
+        ) : (
+          "Create your free account to turn long urls into short, shareable links."
+        )}
+      </p>
 
       <div className="mt-8 grid grid-cols-2 border-[3px] border-black">
         <button
           type="button"
-          onClick={() => {
-            setMode("login");
-            setConfirmPassword("");
-            setAgreedToTerms(false);
-            setShowPassword(false);
-            setShowConfirmPassword(false);
-            setError(null);
-          }}
+          onClick={() => switchMode("login")}
           aria-pressed={mode === "login"}
           className={`px-4 py-3 cursor-pointer text-sm font-semibold uppercase tracking-[0.15em] ${focusClass} ${
             mode === "login"
@@ -104,14 +123,7 @@ const Auth = () => {
         </button>
         <button
           type="button"
-          onClick={() => {
-            setMode("signup");
-            setConfirmPassword("");
-            setAgreedToTerms(false);
-            setShowPassword(false);
-            setShowConfirmPassword(false);
-            setError(null);
-          }}
+          onClick={() => switchMode("signup")}
           aria-pressed={mode === "signup"}
           className={`border-l-[3px] border-black px-4 py-3 cursor-pointer text-sm font-semibold uppercase tracking-[0.15em] ${focusClass} ${
             mode === "signup"

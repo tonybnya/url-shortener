@@ -51,7 +51,7 @@ export function Footer() {
           </nav>
         </div>
 
-        <div className="flex flex-col gap-3 border-t-[3px] border-white py-4 font-mono text-xs sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center justify-between gap-3 border-t-[3px] border-white py-4 font-mono text-xs">
           <p className="inline-flex items-center gap-1.5">
             <HugeiconsIcon
               icon={CopyrightIcon}
