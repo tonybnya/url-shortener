@@ -6,11 +6,17 @@ Author      : @tonybnya
 
 import csv
 import io
+import ipaddress
 import json
 import secrets
+import socket
 import string
+import urllib.error
+import urllib.parse
+import urllib.request
 from datetime import UTC, datetime
 from hashlib import sha256
+from html.parser import HTMLParser
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -24,9 +30,21 @@ from cache import delete_cached, get_cached, set_cached
 from database import SessionDep
 from models import Url, User, snapshot_deleted_url, snapshot_expired_url
 from routers.auth import CurrentUser
-from schemas import UrlCreate, UrlPage, UrlRead
+from schemas import UrlCreate, UrlPage, UrlPreview, UrlPreviewRequest, UrlRead
 
 router = APIRouter(prefix="/urls", tags=["urls"])
+
+MAX_PREVIEW_BYTES = 512 * 1024
+PREVIEW_TIMEOUT_SECONDS = 5
+TAG_KEYWORDS: list[tuple[str, tuple[str, ...]]] = [
+    ("shopping", ("shop", "store", "cart", "checkout", "buy", "price", "sale", "deal")),
+    ("travel", ("travel", "flight", "hotel", "booking", "trip", "vacation", "tour")),
+    ("docs", ("docs", "documentation", "guide", "manual", "wiki", "tutorial")),
+    ("video", ("youtube", "vimeo", "video", "watch")),
+    ("social", ("twitter", "instagram", "linkedin", "facebook", "tiktok", "reddit")),
+    ("finance", ("bank", "finance", "pay", "payment", "invoice", "pricing")),
+    ("news", ("news", "blog", "article", "magazine")),
+]
 
 ALPHABET = string.ascii_letters + string.digits
 RESERVED_ALIASES = {"health", "assets", "export"}
@@ -90,6 +108,118 @@ def purge_expired_urls(session: Session, user_id: UUID | None = None) -> int:
     if expired:
         session.commit()
     return len(expired)
+
+
+class _PreviewParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.title_parts: list[str] = []
+        self.in_title = False
+        self.meta: dict[str, str] = {}
+
+    def handle_starttag(self, tag: str, attrs) -> None:
+        attributes = dict(attrs)
+        if tag == "title":
+            self.in_title = True
+        elif tag == "meta":
+            key = (attributes.get("property") or attributes.get("name") or "").lower()
+            content = (attributes.get("content") or "").strip()
+            if key in {"og:title", "og:description", "description"} and content:
+                self.meta[key] = content
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "title":
+            self.in_title = False
+
+    def handle_data(self, data: str) -> None:
+        if self.in_title:
+            self.title_parts.append(data)
+
+
+def _clean_text(value: str) -> str:
+    return " ".join(value.split())
+
+
+def classify_tags(url: str, title: str, description: str) -> list[str]:
+    haystack = f"{url} {title} {description}".lower()
+    scored = []
+    for index, (tag, keywords) in enumerate(TAG_KEYWORDS):
+        score = sum(1 for keyword in keywords if keyword in haystack)
+        if score:
+            scored.append((-score, index, tag))
+    scored.sort()
+    return [tag for _, _, tag in scored[:3]]
+
+
+def extract_preview(html: str, url: str = "") -> dict:
+    parser = _PreviewParser()
+    try:
+        parser.feed(html)
+    except Exception:
+        pass
+    title = _clean_text(parser.meta.get("og:title") or "".join(parser.title_parts))[
+        :100
+    ]
+    description = _clean_text(
+        parser.meta.get("og:description") or parser.meta.get("description", "")
+    )[:300]
+    return {
+        "title": title or None,
+        "description": description or None,
+        "tags": classify_tags(url, title, description),
+    }
+
+
+def _assert_public_url(url: str) -> None:
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="URL must be an http(s) URL",
+        )
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    try:
+        infos = socket.getaddrinfo(parsed.hostname, port, proto=socket.IPPROTO_TCP)
+    except OSError:
+        return
+    for info in infos:
+        if not ipaddress.ip_address(info[4][0]).is_global:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="URL is not allowed",
+            )
+
+
+class _GuardedRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _assert_public_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def fetch_url_text(url: str) -> str:
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": "ShortliPreview/1.0", "Accept": "text/html"},
+    )
+    opener = urllib.request.build_opener(_GuardedRedirect())
+    with opener.open(request, timeout=PREVIEW_TIMEOUT_SECONDS) as response:
+        if response.headers.get_content_type() != "text/html":
+            raise ValueError("not an HTML page")
+        raw = response.read(MAX_PREVIEW_BYTES + 1)
+    return raw[:MAX_PREVIEW_BYTES].decode("utf-8", errors="replace")
+
+
+@router.post("/preview", response_model=UrlPreview)
+def preview_url(data: UrlPreviewRequest, user: CurrentUser) -> UrlPreview:
+    url = str(data.url)
+    _assert_public_url(url)
+    try:
+        html = fetch_url_text(url)
+    except HTTPException:
+        raise
+    except Exception:
+        return UrlPreview()
+    return UrlPreview(**extract_preview(html, url))
 
 
 @router.post("", response_model=UrlRead, status_code=status.HTTP_201_CREATED)
