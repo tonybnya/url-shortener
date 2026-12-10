@@ -4,6 +4,7 @@ import {
   CopyCheckIcon,
   Csv01Icon,
   Delete01Icon,
+  Download01Icon,
   FileBracesIcon,
   Pdf01Icon,
   QrCode01Icon,
@@ -86,6 +87,7 @@ const Dashboard = () => {
   const [kindFilter, setKindFilter] = useState("all");
   const [expiryFilter, setExpiryFilter] = useState("all");
   const listTop = useRef(null);
+  const qrSvgRef = useRef(null);
 
   // Debounce typing so each keystroke does not hit the API. Applying the
   // query also resets to the first page of results.
@@ -217,6 +219,60 @@ const Dashboard = () => {
       setError(
         "Could not copy the url. Copy it from the address bar instead.",
       );
+    }
+  };
+
+  const handleDownloadQr = async (url) => {
+    const svg = qrSvgRef.current;
+    if (!svg) {
+      return;
+    }
+    try {
+      const markup = new XMLSerializer().serializeToString(svg);
+      const svgUrl = URL.createObjectURL(
+        new Blob([markup], { type: "image/svg+xml;charset=utf-8" }),
+      );
+      const img = new Image();
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+        img.src = svgUrl;
+      });
+      URL.revokeObjectURL(svgUrl);
+
+      const size = 1024;
+      const quietZone = 128;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, size, size);
+      ctx.drawImage(
+        img,
+        quietZone,
+        quietZone,
+        size - quietZone * 2,
+        size - quietZone * 2,
+      );
+
+      const blob = await new Promise((resolve) =>
+        canvas.toBlob(resolve, "image/png"),
+      );
+      if (!blob) {
+        throw new Error("Could not generate the QR image");
+      }
+      const filename = `${url.short_code}-qrcode.png`;
+      const pngUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = pngUrl;
+      anchor.download = filename;
+      anchor.click();
+      URL.revokeObjectURL(pngUrl);
+      toast.success("QR code downloaded", { description: filename });
+    } catch {
+      setError("Could not download the QR code. Try again later.");
+      toast.error("Could not download the QR code");
     }
   };
 
@@ -698,6 +754,7 @@ const Dashboard = () => {
                   className="mt-4 flex flex-wrap items-center gap-4 border-[3px] border-black p-4"
                 >
                   <QRCodeSVG
+                    ref={qrSvgRef}
                     value={getShortUrl(url.short_code)}
                     size={144}
                     level="M"
@@ -712,6 +769,20 @@ const Dashboard = () => {
                     <p className="mt-1 break-all font-mono text-xs">
                       {getShortUrl(url.short_code)}
                     </p>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadQr(url)}
+                      aria-label={`Download QR code for ${url.title || url.short_code} as PNG`}
+                      className={`mt-3 inline-flex cursor-pointer items-center gap-2 border-[3px] border-black bg-black px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] text-white hover:bg-white hover:text-black active:border-[5px] ${focusClass}`}
+                    >
+                      <HugeiconsIcon
+                        icon={Download01Icon}
+                        size={16}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
+                      Download PNG
+                    </button>
                   </div>
                 </div>
               )}
