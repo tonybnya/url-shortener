@@ -646,3 +646,23 @@ def test_root_non_code_path_serves_spa(client):
 
 def test_root_non_code_path_without_html_accept_404s(client):
     assert client.get("/dashboard").status_code == 404
+
+
+def test_custom_alias_health_is_rejected_as_taken(client):
+    headers = auth_headers(client)
+
+    for alias in ["health", "HEALTH", "Health"]:
+        response = create_url(client, headers, custom_alias=alias)
+        assert response.status_code == 409
+        assert response.json()["detail"] == "Short code already exists"
+
+
+def test_custom_alias_health_rejected_even_for_existing_long_url(client):
+    headers = auth_headers(client)
+    create_url(client, headers)
+
+    response = create_url(client, headers, custom_alias="health")
+
+    assert response.status_code == 409
+    listed = client.get(f"{BASE}/urls", headers=headers)
+    assert listed.json()["total"] == 1

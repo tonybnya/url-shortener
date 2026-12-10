@@ -99,6 +99,13 @@ def create_url(
     response: Response,
 ) -> Url:
     custom_alias = url_data.custom_alias
+    # "health" is the /health endpoint at the root, so it can never redirect.
+    # Reject it (any case) as taken before dedupe, with the same 409 the
+    # dashboard already displays for taken codes.
+    if custom_alias is not None and custom_alias.lower() == "health":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="Short code already exists"
+        )
     long_url = str(url_data.long_url)
     url_hash = hash_long_url(long_url)
     cache_key = long_url_cache_key(user.user_id, long_url)
