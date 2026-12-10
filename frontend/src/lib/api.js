@@ -169,7 +169,7 @@ export async function getAdminStats() {
 }
 
 export function getShortUrl(shortCode) {
-  return `${API_BASE_URL}/api/v1/urls/${shortCode}`;
+  return `${API_BASE_URL}/${shortCode}`;
 }
 
 async function fetchExport(path) {

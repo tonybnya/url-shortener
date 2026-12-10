@@ -252,12 +252,11 @@ def export_user_urls(
     )
 
 
-@router.get("/{short_code}")
-def redirect(short_code: str, session: SessionDep) -> RedirectResponse:
+def redirect_target(session: Session, short_code: str) -> str | None:
     cache_key = f"redirect:{short_code}"
     cached_url = get_cached(cache_key)
     if cached_url is not None:
-        return RedirectResponse(cached_url)
+        return cached_url
 
     url = session.get(Url, short_code)
     if url is not None and is_expired(url):
@@ -268,9 +267,7 @@ def redirect(short_code: str, session: SessionDep) -> RedirectResponse:
         session.commit()
         url = None
     if url is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Short URL not found"
-        )
+        return None
     ttl = 3600
     if url.expires_at is not None:
         expires_at = url.expires_at
@@ -278,7 +275,17 @@ def redirect(short_code: str, session: SessionDep) -> RedirectResponse:
             expires_at = expires_at.replace(tzinfo=UTC)
         ttl = min(ttl, max(int((expires_at - datetime.now(UTC)).total_seconds()), 1))
     set_cached(cache_key, url.long_url, ttl)
-    return RedirectResponse(url.long_url)
+    return url.long_url
+
+
+@router.get("/{short_code}")
+def redirect(short_code: str, session: SessionDep) -> RedirectResponse:
+    target = redirect_target(session, short_code)
+    if target is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Short URL not found"
+        )
+    return RedirectResponse(target)
 
 
 @router.delete("/{short_code}", status_code=status.HTTP_204_NO_CONTENT)

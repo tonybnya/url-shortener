@@ -582,3 +582,67 @@ def test_delete_evicts_redirect_cache(client, monkeypatch):
     client.delete(f"{BASE}/urls/{code}", headers=headers)
 
     assert f"redirect:{code}" not in store
+
+
+def test_root_short_code_redirects(client):
+    headers = auth_headers(client)
+    code = create_url(client, headers).json()["short_code"]
+
+    response = client.get(f"/{code}", follow_redirects=False)
+
+    assert response.status_code == 307
+    assert response.headers["location"] == "https://example.com/page"
+
+
+def test_root_unknown_short_code_returns_404(client):
+    assert client.get("/zzzzzz", follow_redirects=False).status_code == 404
+
+
+def test_root_expired_short_code_returns_404_and_is_recorded(client):
+    from datetime import UTC, datetime, timedelta
+
+    from sqlmodel import Session, select
+
+    from database import engine
+    from models import ExpiredUrl, Url
+
+    headers = auth_headers(client)
+    expires_at = (datetime.now(UTC) + timedelta(days=1)).isoformat()
+    code = create_url(client, headers, expires_at=expires_at).json()["short_code"]
+    with Session(engine) as session:
+        url = session.get(Url, code)
+        url.expires_at = datetime.now(UTC) - timedelta(hours=1)
+        session.commit()
+
+    assert client.get(f"/{code}", follow_redirects=False).status_code == 404
+
+    with Session(engine) as session:
+        assert session.get(Url, code) is None
+        expired = session.scalars(select(ExpiredUrl)).all()
+    assert len(expired) == 1
+    assert expired[0].short_code == code
+
+
+def test_health_still_responds(client):
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
+def test_root_non_code_path_serves_spa(client):
+    from pathlib import Path
+
+    import pytest
+
+    index = Path(__file__).resolve().parent.parent / "dist" / "index.html"
+    if not index.exists():
+        pytest.skip("frontend build not present")
+
+    response = client.get("/dashboard", headers={"Accept": "text/html"})
+
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+
+
+def test_root_non_code_path_without_html_accept_404s(client):
+    assert client.get("/dashboard").status_code == 404

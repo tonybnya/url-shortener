@@ -6,17 +6,18 @@ Author      : @tonybnya
 
 import asyncio
 import os
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request, status
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from slowapi.errors import RateLimitExceeded
 from sqlmodel import Session
 
-from database import create_db_and_tables, engine
+from database import SessionDep, create_db_and_tables, engine
 from routers import admin, auth, urls
 from routers.auth import limiter
 
@@ -79,6 +80,27 @@ app.include_router(admin.router, prefix=prefix)
 @app.get("/health")
 async def health():
     return {"status": "ok"}
+
+
+@app.get("/{short_code}", response_model=None)
+def short_code_redirect(
+    short_code: str, request: Request, session: SessionDep
+) -> RedirectResponse | FileResponse:
+    # Single-segment paths that are not short codes (SPA deep links like
+    # /dashboard) fall through to the frontend instead of 404ing here.
+    if not re.fullmatch(r"[A-Za-z0-9_-]{6}", short_code):
+        index = Path(__file__).resolve().parent / "dist" / "index.html"
+        if "text/html" in request.headers.get("accept", "") and index.exists():
+            return FileResponse(index)
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Short URL not found"
+        )
+    target = urls.redirect_target(session, short_code)
+    if target is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Short URL not found"
+        )
+    return RedirectResponse(target)
 
 
 # Low-priority: API routes win, then static files, then index.html for SPA
