@@ -36,6 +36,7 @@ router = APIRouter(prefix="/urls", tags=["urls"])
 
 MAX_PREVIEW_BYTES = 512 * 1024
 PREVIEW_TIMEOUT_SECONDS = 5
+BOT_BLOCKED_STATUSES = {401, 403, 405, 429}
 TAG_KEYWORDS: list[tuple[str, tuple[str, ...]]] = [
     ("shopping", ("shop", "store", "cart", "checkout", "buy", "price", "sale", "deal")),
     ("travel", ("travel", "flight", "hotel", "booking", "trip", "vacation", "tour")),
@@ -295,17 +296,47 @@ class _GuardedRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def fetch_url_text(url: str) -> str:
+def _open_url(url: str):
     request = urllib.request.Request(
         url,
         headers={"User-Agent": "ShortliPreview/1.0", "Accept": "text/html"},
     )
     opener = urllib.request.build_opener(_GuardedRedirect())
-    with opener.open(request, timeout=PREVIEW_TIMEOUT_SECONDS) as response:
-        if response.headers.get_content_type() != "text/html":
+    return opener.open(request, timeout=PREVIEW_TIMEOUT_SECONDS)
+
+
+def fetch_url_text(url: str) -> tuple[str, int]:
+    with _open_url(url) as response:
+        if response.headers.get_content_type() not in {
+            "text/html",
+            "application/xhtml+xml",
+        }:
             raise ValueError("not an HTML page")
         raw = response.read(MAX_PREVIEW_BYTES + 1)
-    return raw[:MAX_PREVIEW_BYTES].decode("utf-8", errors="replace")
+        status = response.status
+    return raw[:MAX_PREVIEW_BYTES].decode("utf-8", errors="replace"), status
+
+
+def _broken_url() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        detail="Long URL is unreachable or broken",
+    )
+
+
+def check_url_reachable(url: str) -> None:
+    _assert_public_url(url)
+    try:
+        with _open_url(url) as response:
+            http_status = response.status
+    except HTTPException:
+        raise
+    except urllib.error.HTTPError as error:
+        http_status = error.code
+    except Exception:
+        raise _broken_url()
+    if http_status >= 400 and http_status not in BOT_BLOCKED_STATUSES:
+        raise _broken_url()
 
 
 @router.post("/preview", response_model=UrlPreview)
@@ -315,12 +346,19 @@ def preview_url(
     url = str(data.url)
     _assert_public_url(url)
     try:
-        html = fetch_url_text(url)
+        html, http_status = fetch_url_text(url)
     except HTTPException:
         raise
+    except urllib.error.HTTPError as error:
+        return UrlPreview(
+            reachable=error.code < 400 or error.code in BOT_BLOCKED_STATUSES,
+            http_status=error.code,
+        )
     except Exception:
-        return UrlPreview()
+        return UrlPreview(reachable=False)
     preview = extract_preview(html, url)
+    preview["reachable"] = True
+    preview["http_status"] = http_status
     pool = generate_alias_suggestions(url, preview["title"] or "", limit=10)
     if pool:
         taken = {
@@ -377,6 +415,9 @@ def create_url(
         set_cached(cache_key, existing_url.short_code, LONG_URL_CACHE_TTL_SECONDS)
         response.status_code = status.HTTP_200_OK
         return apply_title(session, existing_url, url_data.title)
+
+    # Only new destinations are probed; resubmits of known URLs returned above.
+    check_url_reachable(long_url)
 
     attempts = 1 if custom_alias else MAX_CODE_ATTEMPTS
 

@@ -89,7 +89,17 @@ def short_code_redirect(
     # Single-segment paths that are not short codes (SPA deep links like
     # /dashboard) fall through to the frontend instead of 404ing here.
     if not re.fullmatch(r"[A-Za-z0-9_-]{6}", short_code):
-        index = Path(__file__).resolve().parent / "dist" / "index.html"
+        dist = Path(__file__).resolve().parent / "dist"
+        candidate = dist / short_code
+        if (
+            "/" not in short_code
+            and "\\" not in short_code
+            and short_code not in {".", ".."}
+            and candidate.resolve().is_relative_to(dist.resolve())
+            and candidate.is_file()
+        ):
+            return FileResponse(candidate)
+        index = dist / "index.html"
         if "text/html" in request.headers.get("accept", "") and index.exists():
             return FileResponse(index)
         raise HTTPException(

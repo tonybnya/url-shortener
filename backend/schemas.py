@@ -93,6 +93,8 @@ class UrlPreview(SQLModel):
     description: str | None = None
     tags: list[str] = Field(default_factory=list)
     alias_suggestions: list[str] = Field(default_factory=list)
+    reachable: bool = True
+    http_status: int | None = None
 
 
 class TopUserStat(SQLModel):

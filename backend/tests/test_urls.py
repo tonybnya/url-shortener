@@ -680,3 +680,36 @@ def test_custom_alias_assets_and_export_are_rejected_as_taken(client):
         )
         assert response.status_code == 409, alias
         assert response.json()["detail"] == "Short code already exists"
+
+
+def test_create_rejects_broken_long_url(client, monkeypatch):
+    import routers.urls as urls_module
+
+    def broken(url):
+        from fastapi import HTTPException
+
+        raise HTTPException(status_code=422, detail="Long URL is unreachable or broken")
+
+    monkeypatch.setattr(urls_module, "check_url_reachable", broken)
+    headers = auth_headers(client)
+
+    response = create_url(client, headers)
+
+    assert response.status_code == 422
+    assert "unreachable" in response.json()["detail"]
+    listed = client.get(f"{BASE}/urls", headers=headers)
+    assert listed.json()["total"] == 0
+
+
+def test_favicon_is_served(client):
+    from pathlib import Path
+
+    import pytest
+
+    favicon = Path(__file__).resolve().parent.parent / "dist" / "favicon.ico"
+    if not favicon.exists():
+        pytest.skip("frontend build not present")
+
+    response = client.get("/favicon.ico")
+
+    assert response.status_code == 200

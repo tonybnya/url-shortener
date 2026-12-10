@@ -34,3 +34,26 @@ def client():
 
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture(autouse=True)
+def _stub_url_reachability(monkeypatch):
+    """Creating links must not hit the network in tests."""
+    import routers.urls as urls_module
+
+    class _FakeResponse:
+        status = 200
+        headers = type(
+            "H", (), {"get_content_type": staticmethod(lambda: "text/html")}
+        )()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, size=-1):
+            return b"<html></html>"
+
+    monkeypatch.setattr(urls_module, "_open_url", lambda url: _FakeResponse())

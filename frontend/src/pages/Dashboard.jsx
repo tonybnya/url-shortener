@@ -166,13 +166,15 @@ const Dashboard = () => {
     setPreviewLoading(true);
     const result = await previewUrl(value);
     setPreviewLoading(false);
-    if (
-      !result ||
-      (!result.title &&
-        !result.description &&
-        !result.tags?.length &&
-        !result.alias_suggestions?.length)
-    ) {
+    if (!result) {
+      return;
+    }
+    const hasContent =
+      result.title ||
+      result.description ||
+      result.tags?.length ||
+      result.alias_suggestions?.length;
+    if (!hasContent && result.reachable !== false) {
       return;
     }
     setPreview(result);
@@ -184,6 +186,15 @@ const Dashboard = () => {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError(null);
+
+    if (
+      preview &&
+      previewFor === longUrl.trim() &&
+      preview.reachable === false
+    ) {
+      setError("This long url does not work. Check it and try again.");
+      return;
+    }
 
     const expires = expiresAt ? new Date(expiresAt) : null;
     if (expires && expires <= new Date()) {
@@ -425,6 +436,15 @@ const Dashboard = () => {
                   </p>
                 ) : (
                   <>
+                    {preview.reachable === false && (
+                      <p className="font-mono text-xs font-bold text-[#FF0000]">
+                        This url does not seem to work
+                        {preview.http_status
+                          ? ` (${preview.http_status})`
+                          : ""}
+                        . Check the address and try again.
+                      </p>
+                    )}
                     {preview.description && (
                       <p className="font-mono text-xs">{preview.description}</p>
                     )}

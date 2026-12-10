@@ -83,7 +83,7 @@ def test_preview_requires_auth(client):
 def test_preview_endpoint_returns_fetched_preview(client, monkeypatch):
     import routers.urls as urls_module
 
-    monkeypatch.setattr(urls_module, "fetch_url_text", lambda url: OG_HTML)
+    monkeypatch.setattr(urls_module, "fetch_url_text", lambda url: (OG_HTML, 200))
     headers = auth_headers(client)
 
     response = client.post(
@@ -94,6 +94,8 @@ def test_preview_endpoint_returns_fetched_preview(client, monkeypatch):
 
     assert response.status_code == 200
     data = response.json()
+    assert data["reachable"] is True
+    assert data["http_status"] == 200
     assert data["title"] == "OG Title"
     assert data["description"] == "A great product for summer trips"
     assert "shopping" in data["tags"]
@@ -120,6 +122,8 @@ def test_preview_endpoint_fetch_failure_returns_empty_preview(client, monkeypatc
         "description": None,
         "tags": [],
         "alias_suggestions": [],
+        "reachable": False,
+        "http_status": None,
     }
 
 
@@ -162,7 +166,7 @@ def test_alias_suggestions_skip_reserved_and_taken():
 def test_preview_endpoint_includes_alias_suggestions(client, monkeypatch):
     import routers.urls as urls_module
 
-    monkeypatch.setattr(urls_module, "fetch_url_text", lambda url: OG_HTML)
+    monkeypatch.setattr(urls_module, "fetch_url_text", lambda url: (OG_HTML, 200))
     headers = auth_headers(client)
     create_url = client.post(
         f"{BASE}/urls",
@@ -181,3 +185,55 @@ def test_preview_endpoint_includes_alias_suggestions(client, monkeypatch):
     suggestions = response.json()["alias_suggestions"]
     assert suggestions
     assert "ogtitl" not in suggestions
+
+
+def test_preview_reports_http_error_status(client, monkeypatch):
+    import urllib.error
+
+    import routers.urls as urls_module
+
+    def gone(url):
+        raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+
+    monkeypatch.setattr(urls_module, "fetch_url_text", gone)
+    headers = auth_headers(client)
+
+    response = client.post(
+        f"{BASE}/urls/preview",
+        json={"url": "https://example.com/gone"},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["reachable"] is False
+    assert data["http_status"] == 404
+
+
+def test_check_reachable_treats_bot_block_as_reachable(monkeypatch):
+    import urllib.error
+
+    import routers.urls as urls_module
+
+    def blocked(url):
+        raise urllib.error.HTTPError(url, 403, "Forbidden", {}, None)
+
+    monkeypatch.setattr(urls_module, "_open_url", blocked)
+    urls_module.check_url_reachable("https://example.com/protected")
+
+
+def test_check_reachable_rejects_404(monkeypatch):
+    import urllib.error
+
+    import pytest
+    from fastapi import HTTPException
+
+    import routers.urls as urls_module
+
+    def gone(url):
+        raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+
+    monkeypatch.setattr(urls_module, "_open_url", gone)
+    with pytest.raises(HTTPException) as excinfo:
+        urls_module.check_url_reachable("https://example.com/gone")
+    assert excinfo.value.status_code == 422
