@@ -84,6 +84,16 @@ class UrlPage(SQLModel):
     total: int
 
 
+class UrlPreviewRequest(SQLModel):
+    url: HttpUrl = Field(max_length=2048)
+
+
+class UrlPreview(SQLModel):
+    title: str | None = None
+    description: str | None = None
+    tags: list[str] = Field(default_factory=list)
+
+
 class TopUserStat(SQLModel):
     username: str
     link_count: int

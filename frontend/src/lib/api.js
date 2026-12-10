@@ -168,6 +168,25 @@ export async function getAdminStats() {
   return data;
 }
 
+export async function previewUrl(longUrl) {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/v1/urls/preview`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${getAccessToken()}`,
+      },
+      body: JSON.stringify({ url: longUrl }),
+    });
+    if (!response.ok) {
+      return null;
+    }
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
 export function getShortUrl(shortCode) {
   return `${API_BASE_URL}/${shortCode}`;
 }

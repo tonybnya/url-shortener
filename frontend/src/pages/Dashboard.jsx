@@ -26,6 +26,7 @@ import {
   fetchExportJson,
   getShortUrl,
   listUrls,
+  previewUrl,
 } from "../lib/api";
 import { focusClass, inputClass, primaryButtonClass } from "../lib/classes";
 
@@ -84,6 +85,9 @@ const Dashboard = () => {
   const [exporting, setExporting] = useState(null);
   const [searchInput, setSearchInput] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [preview, setPreview] = useState(null);
+  const [previewFor, setPreviewFor] = useState("");
+  const [previewLoading, setPreviewLoading] = useState(false);
   const [kindFilter, setKindFilter] = useState("all");
   const [expiryFilter, setExpiryFilter] = useState("all");
   const listTop = useRef(null);
@@ -145,6 +149,32 @@ const Dashboard = () => {
     listTop.current?.scrollIntoView({ block: "start" });
   };
 
+  const handleLongUrlChange = (event) => {
+    const value = event.target.value;
+    setLongUrl(value);
+    if (value.trim() !== previewFor) {
+      setPreview(null);
+    }
+  };
+
+  const handleLongUrlBlur = async () => {
+    const value = longUrl.trim();
+    if (!value || value === previewFor) {
+      return;
+    }
+    setPreviewFor(value);
+    setPreviewLoading(true);
+    const result = await previewUrl(value);
+    setPreviewLoading(false);
+    if (!result || (!result.title && !result.description && !result.tags?.length)) {
+      return;
+    }
+    setPreview(result);
+    if (result.title && !title.trim()) {
+      setTitle(result.title);
+    }
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError(null);
@@ -167,6 +197,8 @@ const Dashboard = () => {
         description: getShortUrl(created.short_code),
       });
       setLongUrl("");
+      setPreview(null);
+      setPreviewFor("");
       setTitle("");
       setAlias("");
       setExpiresAt("");
@@ -373,10 +405,39 @@ const Dashboard = () => {
               required
               maxLength={2048}
               value={longUrl}
-              onChange={(event) => setLongUrl(event.target.value)}
+              onChange={handleLongUrlChange}
+              onBlur={handleLongUrlBlur}
               placeholder="https://example.com/very/long/path"
               className={inputClass}
             />
+            {(previewLoading || preview) && (
+              <div className="mt-2 border-[3px] border-black bg-white px-3 py-2">
+                {previewLoading ? (
+                  <p className="flex items-center gap-2 font-mono text-xs">
+                    <Spinner size={12} />
+                    Fetching title...
+                  </p>
+                ) : (
+                  <>
+                    {preview.description && (
+                      <p className="font-mono text-xs">{preview.description}</p>
+                    )}
+                    {preview.tags?.length > 0 && (
+                      <p className="mt-1 flex flex-wrap gap-1">
+                        {preview.tags.map((tag) => (
+                          <span
+                            key={tag}
+                            className="bg-black px-2 py-0.5 font-mono text-[10px] uppercase text-white"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
           </div>
 
           <div>
