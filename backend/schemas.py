@@ -138,6 +138,12 @@ class ExpiredLink(SQLModel):
     purged_at: datetime
 
 
+class RecentUserDeletion(SQLModel):
+    username: str
+    user_created_at: datetime
+    deleted_at: datetime
+
+
 class AdminStats(SQLModel):
     total_users: int
     total_links: int
@@ -147,11 +153,15 @@ class AdminStats(SQLModel):
     users_last_7_days: int
     deleted_links_total: int
     deleted_links_last_7_days: int
+    deleted_users_total: int
+    deleted_users_last_7_days: int
     expired_links_total: int
     expired_links_last_7_days: int
     links_by_day: list[DayCount]
     deletions_by_day: list[DayCount]
     expirations_by_day: list[DayCount]
+    user_deletions_by_day: list[DayCount]
     top_users: list[TopUserStat]
     recent_links: list[RecentLink]
     recent_deletions: list[RecentDeletion]
+    recent_user_deletions: list[RecentUserDeletion]

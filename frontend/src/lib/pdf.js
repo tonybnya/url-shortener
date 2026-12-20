@@ -155,6 +155,8 @@ export async function buildAdminPdf(stats, data) {
       ["Users last 7 days", stats.users_last_7_days],
       ["Deleted urls", stats.deleted_links_total],
       ["Deleted last 7 days", stats.deleted_links_last_7_days],
+      ["Deleted users", stats.deleted_users_total],
+      ["Deleted users last 7 days", stats.deleted_users_last_7_days],
       ["Expired last 7 days", stats.expired_links_last_7_days],
     ],
   });
@@ -201,6 +203,15 @@ export async function buildAdminPdf(stats, data) {
         url.username,
         formatDate(url.expires_at),
         formatDate(url.purged_at),
+      ]),
+    },
+    {
+      title: "Deleted Users",
+      head: [["Username", "Account created", "Deleted"]],
+      rows: (data.deleted_users || []).map((deletedUser) => [
+        deletedUser.username,
+        formatDate(deletedUser.user_created_at),
+        formatDate(deletedUser.deleted_at),
       ]),
     },
   ];

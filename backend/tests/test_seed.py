@@ -8,7 +8,7 @@ import pytest
 from sqlmodel import Session, select
 
 from database import engine
-from models import DeletedUrl, ExpiredUrl, Url, User
+from models import DeletedUrl, DeletedUser, ExpiredUrl, Url, User
 
 
 def test_seed_creates_users_and_urls(client):
@@ -290,3 +290,36 @@ def test_seed_expired_flag_via_cli(client, monkeypatch):
 
     with Session(engine) as session:
         assert len(session.scalars(select(ExpiredUrl)).all()) == 3
+
+
+def test_seed_deleted_users_creates_varied_snapshots(client):
+    from datetime import UTC, datetime, timedelta
+
+    from seed import seed
+
+    seed(num_deleted_users=5)
+
+    with Session(engine) as session:
+        deleted_users = session.scalars(select(DeletedUser)).all()
+
+    assert len(deleted_users) == 5
+    assert session.scalars(select(User)).all() == []
+    assert len({d.username for d in deleted_users}) == 5
+    now = datetime.now(UTC)
+    assert all(_aware(d.deleted_at) >= _aware(d.user_created_at) for d in deleted_users)
+    assert all(_aware(d.deleted_at) <= now for d in deleted_users)
+    assert max(_aware(d.deleted_at) for d in deleted_users) - min(
+        _aware(d.deleted_at) for d in deleted_users
+    ) >= timedelta(days=30)
+
+
+def test_seed_deleted_users_flag_via_cli(client, monkeypatch):
+    import sys
+
+    import seed as seed_module
+
+    monkeypatch.setattr(sys, "argv", ["seed.py", "--deleted-users", "3"])
+    seed_module.main()
+
+    with Session(engine) as session:
+        assert len(session.scalars(select(DeletedUser)).all()) == 3

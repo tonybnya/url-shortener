@@ -111,6 +111,32 @@ def snapshot_deleted_url(url: Url, username: str) -> DeletedUrl:
     )
 
 
+class DeletedUser(SQLModel, table=True):
+    """Snapshot of a user at account-deletion time, for admin stats.
+
+    A separate table (created by create_all on existing databases) so the
+    live users table needs no migration. Password hashes are never copied.
+    """
+
+    __tablename__ = "deleted_users"
+
+    deleted_id: UUID = Field(default_factory=uuid4, primary_key=True)
+    username: str = Field(max_length=20, nullable=False, index=True)
+    user_created_at: datetime = Field(nullable=False)
+    user_updated_at: datetime = Field(nullable=False)
+    deleted_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC), nullable=False
+    )
+
+
+def snapshot_deleted_user(user: User) -> DeletedUser:
+    return DeletedUser(
+        username=user.username,
+        user_created_at=user.created_at,
+        user_updated_at=user.updated_at,
+    )
+
+
 class ExpiredUrl(SQLModel, table=True):
     """Snapshot of a url when it is purged for passing its expiry.
 

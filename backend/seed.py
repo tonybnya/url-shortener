@@ -12,7 +12,7 @@ from faker import Faker
 from sqlmodel import Session, select
 
 from database import create_db_and_tables, engine
-from models import DeletedUrl, ExpiredUrl, Url, User
+from models import DeletedUrl, DeletedUser, ExpiredUrl, Url, User
 from routers.urls import generate_short_code, hash_long_url
 from security import hash_password
 
@@ -51,6 +51,7 @@ def seed(
     urls_per_user: int = 0,
     num_deleted: int = 0,
     num_expired: int = 0,
+    num_deleted_users: int = 0,
 ) -> None:
     create_db_and_tables()
     fake = Faker()
@@ -186,6 +187,32 @@ def seed(
                 )
             )
 
+        # Deleted-user snapshots: accounts created over roughly the last
+        # 170 days and deleted 1-90 days later, so totals, recent lists,
+        # and the 14-day chart all have believable variation.
+        for index in range(num_deleted_users):
+            user_created_at = now - timedelta(
+                days=1 + (index * 53) % 170,
+                hours=(index * 7) % 24,
+                minutes=(index * 13) % 60,
+            )
+            session.add(
+                DeletedUser(
+                    username=unique_username(fake, usernames),
+                    user_created_at=user_created_at,
+                    user_updated_at=min(
+                        user_created_at
+                        + timedelta(days=(index * 11) % 30, hours=index),
+                        now,
+                    ),
+                    deleted_at=min(
+                        user_created_at
+                        + timedelta(days=1 + (index * 19) % 90, hours=index % 24),
+                        now,
+                    ),
+                )
+            )
+
         session.commit()
 
     parts = []
@@ -195,6 +222,8 @@ def seed(
         parts.append(f"{num_deleted} deleted URLs")
     if num_expired:
         parts.append(f"{num_expired} expired URLs")
+    if num_deleted_users:
+        parts.append(f"{num_deleted_users} deleted users")
     print("Seeded " + " and ".join(parts) + ".")
 
 
@@ -239,6 +268,12 @@ def main() -> None:
         help="number of expired URLs to seed",
     )
     parser.add_argument(
+        "--deleted-users",
+        dest="num_deleted_users",
+        type=positive_int,
+        help="number of deleted users to seed",
+    )
+    parser.add_argument(
         "--list", action="store_true", help="list all users and their credentials"
     )
     parser.add_argument(
@@ -254,12 +289,14 @@ def main() -> None:
             args.urls,
             args.num_deleted or 0,
             args.num_expired or 0,
+            args.num_deleted_users or 0,
         )
         list_credentials()
-    elif args.num_deleted or args.num_expired:
+    elif args.num_deleted or args.num_expired or args.num_deleted_users:
         seed(
             num_deleted=args.num_deleted or 0,
             num_expired=args.num_expired or 0,
+            num_deleted_users=args.num_deleted_users or 0,
         )
     elif args.show:
         show_credentials(args.show)
@@ -268,7 +305,7 @@ def main() -> None:
     else:
         parser.error(
             "provide --users and --urls, --del <num>, --expired <num>, "
-            "--list, or --show USERNAME"
+            "--deleted-users <num>, --list, or --show USERNAME"
         )
 
 

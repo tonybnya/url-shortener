@@ -15,7 +15,7 @@ from sqlalchemy import case, desc, func
 from sqlmodel import Session, col, select
 
 from database import SessionDep
-from models import DeletedUrl, ExpiredUrl, Url, User
+from models import DeletedUrl, DeletedUser, ExpiredUrl, Url, User
 from routers.auth import CurrentUser
 from routers.urls import purge_expired_urls
 from schemas import (
@@ -24,6 +24,7 @@ from schemas import (
     ExpiredLink,
     RecentDeletion,
     RecentLink,
+    RecentUserDeletion,
     TopUserStat,
     UserRead,
 )
@@ -83,6 +84,9 @@ def admin_stats(user: CurrentUser, session: SessionDep) -> AdminStats:
     deleted_total, deleted_last_7 = _counts(
         session, DeletedUrl, col(DeletedUrl.deleted_at) >= cutoff
     )
+    deleted_users_total, deleted_users_last_7 = _counts(
+        session, DeletedUser, col(DeletedUser.deleted_at) >= cutoff
+    )
     expired_total, expired_last_7 = _counts(
         session, ExpiredUrl, col(ExpiredUrl.expires_at) >= cutoff
     )
@@ -106,6 +110,10 @@ def admin_stats(user: CurrentUser, session: SessionDep) -> AdminStats:
         select(DeletedUrl).order_by(col(DeletedUrl.deleted_at).desc()).limit(10)
     ).all()
 
+    recent_user_deletion_rows = session.exec(
+        select(DeletedUser).order_by(col(DeletedUser.deleted_at).desc()).limit(10)
+    ).all()
+
     return AdminStats(
         total_users=user_total,
         total_links=url_total,
@@ -115,6 +123,8 @@ def admin_stats(user: CurrentUser, session: SessionDep) -> AdminStats:
         users_last_7_days=users_last_7,
         deleted_links_total=deleted_total,
         deleted_links_last_7_days=deleted_last_7,
+        deleted_users_total=deleted_users_total,
+        deleted_users_last_7_days=deleted_users_last_7,
         expired_links_total=expired_total,
         expired_links_last_7_days=expired_last_7,
         links_by_day=_daily_counts(
@@ -122,6 +132,7 @@ def admin_stats(user: CurrentUser, session: SessionDep) -> AdminStats:
         ),
         deletions_by_day=_daily_counts(session, [(DeletedUrl, "deleted_at")]),
         expirations_by_day=_daily_counts(session, [(ExpiredUrl, "expires_at")]),
+        user_deletions_by_day=_daily_counts(session, [(DeletedUser, "deleted_at")]),
         top_users=[
             TopUserStat(username=username, link_count=link_count)
             for username, link_count in top_rows
@@ -149,6 +160,14 @@ def admin_stats(user: CurrentUser, session: SessionDep) -> AdminStats:
                 deleted_at=deleted.deleted_at,
             )
             for deleted in recent_deletion_rows
+        ],
+        recent_user_deletions=[
+            RecentUserDeletion(
+                username=deleted.username,
+                user_created_at=deleted.user_created_at,
+                deleted_at=deleted.deleted_at,
+            )
+            for deleted in recent_user_deletion_rows
         ],
     )
 
@@ -220,6 +239,9 @@ def admin_export(
     expired_rows = session.scalars(
         select(ExpiredUrl).order_by(col(ExpiredUrl.purged_at).desc())
     ).all()
+    deleted_user_rows = session.scalars(
+        select(DeletedUser).order_by(col(DeletedUser.deleted_at).desc())
+    ).all()
     payload = {
         "exported_at": datetime.now(UTC).isoformat(),
         "users": [UserRead.model_validate(u).model_dump(mode="json") for u in users],
@@ -248,6 +270,14 @@ def admin_export(
                 purged_at=e.purged_at,
             ).model_dump(mode="json")
             for e in expired_rows
+        ],
+        "deleted_users": [
+            RecentUserDeletion(
+                username=d.username,
+                user_created_at=d.user_created_at,
+                deleted_at=d.deleted_at,
+            ).model_dump(mode="json")
+            for d in deleted_user_rows
         ],
     }
     return Response(

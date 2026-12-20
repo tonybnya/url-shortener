@@ -197,3 +197,35 @@ def test_admin_stats_expirations_series(client, monkeypatch):
     assert len(stats["expirations_by_day"]) == 14
     assert stats["expirations_by_day"][-1]["count"] == 1
     assert sum(day["count"] for day in stats["expirations_by_day"]) == 1
+
+
+def test_account_deletion_records_deleted_user_snapshot(client, monkeypatch):
+    admin = _admin(client, monkeypatch)
+    victim_headers = auth_headers(client, "victim")
+    victim = client.get(f"{BASE}/auth/me", headers=victim_headers).json()
+    create_url(client, victim_headers, long_url="https://example.com/victim")
+
+    assert client.delete(f"{BASE}/auth/me", headers=victim_headers).status_code == 204
+
+    stats = client.get(f"{BASE}/admin/stats", headers=admin).json()
+    assert stats["total_users"] == 1
+    assert stats["deleted_users_total"] == 1
+    assert stats["deleted_users_last_7_days"] == 1
+    assert stats["user_deletions_by_day"][-1]["count"] == 1
+    deletion = stats["recent_user_deletions"][0]
+    assert deletion["username"] == "victim"
+    assert deletion["user_created_at"] == victim["created_at"]
+    assert deletion["deleted_at"]
+
+
+def test_recreated_username_after_deletion_has_separate_snapshot(client, monkeypatch):
+    admin = _admin(client, monkeypatch)
+    victim_headers = auth_headers(client, "victim")
+    assert client.delete(f"{BASE}/auth/me", headers=victim_headers).status_code == 204
+
+    auth_headers(client, "victim")
+
+    stats = client.get(f"{BASE}/admin/stats", headers=admin).json()
+    assert stats["total_users"] == 2
+    assert stats["deleted_users_total"] == 1
+    assert [d["username"] for d in stats["recent_user_deletions"]] == ["victim"]

@@ -21,7 +21,7 @@ from sqlmodel import col, select
 
 from cache import delete_cached
 from database import SessionDep
-from models import Url, User, snapshot_deleted_url
+from models import Url, User, snapshot_deleted_url, snapshot_deleted_user
 from schemas import UserCreate, UserRead
 from security import (
     DUMMY_PASSWORD_HASH,
@@ -147,6 +147,7 @@ def read_current_user(user: CurrentUser) -> User:
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
 def delete_current_user(user: CurrentUser, session: SessionDep) -> None:
     urls = session.scalars(select(Url).where(col(Url.user_id) == user.user_id)).all()
+    session.add(snapshot_deleted_user(user))
     session.add_all(snapshot_deleted_url(url, user.username) for url in urls)
     for url in urls:
         delete_cached(f"redirect:{url.short_code}")

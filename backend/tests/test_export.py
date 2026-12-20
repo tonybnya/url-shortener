@@ -139,3 +139,22 @@ def test_admin_export_includes_expired_urls(client, monkeypatch):
     assert [e["short_code"] for e in data["expired_urls"]] == [code]
     assert data["urls"] == []
     assert json.loads(json.dumps(data)) == data
+
+
+def test_admin_export_includes_deleted_users(client, monkeypatch):
+    from sqlmodel import Session, select
+
+    from database import engine
+    from models import DeletedUser
+
+    monkeypatch.setenv("ADMIN_USERNAME", "tony")
+    admin = auth_headers(client)
+    victim_headers = auth_headers(client, "goneuser")
+    assert client.delete(f"{BASE}/auth/me", headers=victim_headers).status_code == 204
+
+    data = client.get(f"{BASE}/admin/export-data", headers=admin).json()
+
+    assert len(data["deleted_users"]) == 1
+    assert data["deleted_users"][0]["username"] == "goneuser"
+    with Session(engine) as session:
+        assert len(session.scalars(select(DeletedUser)).all()) == 1

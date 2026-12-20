@@ -142,6 +142,8 @@ const AdminPanel = () => {
         ["Users last 7 days", stats.users_last_7_days],
         ["Deleted urls", stats.deleted_links_total],
         ["Deleted last 7 days", stats.deleted_links_last_7_days],
+        ["Deleted users", stats.deleted_users_total],
+        ["Deleted users last 7 days", stats.deleted_users_last_7_days],
       ]
     : [];
 
@@ -205,7 +207,7 @@ const AdminPanel = () => {
               ))}
             </div>
 
-            <div className="mt-8 grid gap-4 lg:grid-cols-3">
+            <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
               <DayChart
                 title="Urls created per day"
                 data={stats.links_by_day}
@@ -217,6 +219,10 @@ const AdminPanel = () => {
               <DayChart
                 title="Urls deleted per day"
                 data={stats.deletions_by_day}
+              />
+              <DayChart
+                title="Users deleted per day"
+                data={stats.user_deletions_by_day}
               />
             </div>
 
@@ -344,6 +350,40 @@ const AdminPanel = () => {
                           Custom alias
                         </span>
                       )}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <h2 className="mt-12 border-b-[3px] border-black pb-3 font-display text-2xl uppercase leading-none">
+              Recent user deletions
+            </h2>
+            {stats.recent_user_deletions.length === 0 ? (
+              <p className="mt-6 border-[3px] border-black bg-white p-6 font-mono text-sm">
+                No user deletions recorded yet.
+              </p>
+            ) : (
+              <ul className="mt-6 border-[3px] border-black bg-white">
+                {stats.recent_user_deletions.map((deletedUser) => (
+                  <li
+                    key={`${deletedUser.username}-${deletedUser.deleted_at}`}
+                    className="border-b-[3px] border-black p-5 last:border-b-0"
+                  >
+                    <p className="font-display text-lg uppercase leading-none">
+                      {deletedUser.username}
+                    </p>
+                    <p className="mt-3 flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-[0.15em] sm:text-[11px]">
+                      <span className="whitespace-nowrap bg-black px-2 py-1 text-white">
+                        Deleted{" "}
+                        {dateFormat.format(new Date(deletedUser.deleted_at))}
+                      </span>
+                      <span className="whitespace-nowrap bg-black px-2 py-1 text-white">
+                        Account created{" "}
+                        {dateFormat.format(
+                          new Date(deletedUser.user_created_at),
+                        )}
+                      </span>
                     </p>
                   </li>
                 ))}
