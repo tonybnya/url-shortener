@@ -180,7 +180,7 @@ def test_url_expired_via_redirect_is_recorded_once(client, monkeypatch):
     code = create_url(client, headers, expires_at=expires_at).json()["short_code"]
     _backdate_expiry(code)
 
-    assert client.get(f"{BASE}/urls/{code}", follow_redirects=False).status_code == 404
+    assert client.get(f"/{code}", follow_redirects=False).status_code == 404
 
     stats = client.get(f"{BASE}/admin/stats", headers=headers).json()
     assert stats["expired_links_total"] == 1

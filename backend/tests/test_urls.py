@@ -82,7 +82,7 @@ def test_short_url_redirects(client):
     headers = auth_headers(client)
     short_code = create_url(client, headers).json()["short_code"]
 
-    response = client.get(f"{BASE}/urls/{short_code}", follow_redirects=False)
+    response = client.get(f"/{short_code}", follow_redirects=False)
 
     assert response.status_code == 307
     assert response.headers["location"] == "https://example.com/page"
@@ -111,10 +111,7 @@ def test_expired_url_returns_404(client):
     expires_at = (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
     short_code = create_url(client, headers, expires_at=expires_at).json()["short_code"]
 
-    assert (
-        client.get(f"{BASE}/urls/{short_code}", follow_redirects=False).status_code
-        == 404
-    )
+    assert client.get(f"/{short_code}", follow_redirects=False).status_code == 404
 
 
 def test_short_code_stops_redirecting_once_expiry_passes(client):
@@ -129,7 +126,7 @@ def test_short_code_stops_redirecting_once_expiry_passes(client):
     short_code = created["short_code"]
 
     assert created["expires_at"] is not None
-    before = client.get(f"{BASE}/urls/{short_code}", follow_redirects=False)
+    before = client.get(f"/{short_code}", follow_redirects=False)
     assert before.status_code == 307
     assert before.headers["location"] == "https://example.com/page"
 
@@ -138,7 +135,7 @@ def test_short_code_stops_redirecting_once_expiry_passes(client):
         url.expires_at = datetime.now(UTC) - timedelta(minutes=1)
         session.commit()
 
-    after = client.get(f"{BASE}/urls/{short_code}", follow_redirects=False)
+    after = client.get(f"/{short_code}", follow_redirects=False)
     assert after.status_code == 404
 
 
@@ -157,7 +154,7 @@ def test_expired_redirect_deletes_row(client):
         url.expires_at = datetime.now(UTC) - timedelta(minutes=1)
         session.commit()
 
-    response = client.get(f"{BASE}/urls/{short_code}", follow_redirects=False)
+    response = client.get(f"/{short_code}", follow_redirects=False)
     assert response.status_code == 404
 
     with Session(engine) as session:
@@ -289,7 +286,7 @@ def test_alias_and_expiry_requests_reuse_the_existing_code(client):
 
     listed = client.get(f"{BASE}/urls", headers=headers)
     assert listed.json()["total"] == 1
-    assert client.get(f"{BASE}/urls/promo1", follow_redirects=False).status_code == 404
+    assert client.get(f"{BASE}/urls/promo1", follow_redirects=False).status_code == 405
 
 
 def test_expired_link_does_not_block_a_new_code(client):
@@ -390,10 +387,7 @@ def test_delete_own_url_removes_it(client):
     response = client.delete(f"{BASE}/urls/{short_code}", headers=headers)
 
     assert response.status_code == 204
-    assert (
-        client.get(f"{BASE}/urls/{short_code}", follow_redirects=False).status_code
-        == 404
-    )
+    assert client.get(f"/{short_code}", follow_redirects=False).status_code == 404
     assert client.get(f"{BASE}/urls", headers=headers).json()["total"] == 0
 
 
@@ -405,10 +399,7 @@ def test_delete_other_users_url_returns_404_and_keeps_it(client):
     response = client.delete(f"{BASE}/urls/{short_code}", headers=bob)
 
     assert response.status_code == 404
-    assert (
-        client.get(f"{BASE}/urls/{short_code}", follow_redirects=False).status_code
-        == 307
-    )
+    assert client.get(f"/{short_code}", follow_redirects=False).status_code == 307
     assert client.get(f"{BASE}/urls", headers=tony).json()["total"] == 1
 
 
@@ -559,7 +550,7 @@ def test_redirect_caches_long_url(client, monkeypatch):
     headers = auth_headers(client)
     code = create_url(client, headers).json()["short_code"]
 
-    first = client.get(f"{BASE}/urls/{code}", follow_redirects=False)
+    first = client.get(f"/{code}", follow_redirects=False)
     assert first.headers["location"] == "https://example.com/page"
     assert store[f"redirect:{code}"] == "https://example.com/page"
 
@@ -568,7 +559,7 @@ def test_redirect_caches_long_url(client, monkeypatch):
         url.long_url = "https://example.com/changed"
         session.commit()
 
-    second = client.get(f"{BASE}/urls/{code}", follow_redirects=False)
+    second = client.get(f"/{code}", follow_redirects=False)
     assert second.headers["location"] == "https://example.com/page"
 
 
@@ -576,7 +567,7 @@ def test_delete_evicts_redirect_cache(client, monkeypatch):
     store = fake_cache(monkeypatch)
     headers = auth_headers(client)
     code = create_url(client, headers).json()["short_code"]
-    client.get(f"{BASE}/urls/{code}", follow_redirects=False)
+    client.get(f"/{code}", follow_redirects=False)
     assert f"redirect:{code}" in store
 
     client.delete(f"{BASE}/urls/{code}", headers=headers)
@@ -713,3 +704,13 @@ def test_favicon_is_served(client):
     response = client.get("/favicon.ico")
 
     assert response.status_code == 200
+
+
+def test_legacy_api_redirect_path_is_removed(client):
+    headers = auth_headers(client)
+    code = create_url(client, headers).json()["short_code"]
+
+    response = client.get(f"{BASE}/urls/{code}", follow_redirects=False)
+
+    # The path remains for DELETE, so GET is not allowed rather than redirecting.
+    assert response.status_code == 405

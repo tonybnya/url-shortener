@@ -21,7 +21,6 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
-from fastapi.responses import RedirectResponse
 from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
@@ -569,16 +568,6 @@ def redirect_target(session: Session, short_code: str) -> str | None:
         ttl = min(ttl, max(int((expires_at - datetime.now(UTC)).total_seconds()), 1))
     set_cached(cache_key, url.long_url, ttl)
     return url.long_url
-
-
-@router.get("/{short_code}")
-def redirect(short_code: str, session: SessionDep) -> RedirectResponse:
-    target = redirect_target(session, short_code)
-    if target is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Short URL not found"
-        )
-    return RedirectResponse(target)
 
 
 @router.delete("/{short_code}", status_code=status.HTTP_204_NO_CONTENT)
