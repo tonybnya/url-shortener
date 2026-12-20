@@ -61,6 +61,23 @@ export async function login({ username, password }) {
   return data;
 }
 
+export async function deleteAccount() {
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/api/v1/auth/me`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${getAccessToken()}` },
+    });
+  } catch {
+    throw new Error("Could not reach the server. Try again later.");
+  }
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw toError(data, `Could not delete your account (${response.status})`);
+  }
+}
+
 export async function register({ username, password }) {
   let response;
   try {

@@ -4,12 +4,19 @@ import {
   Logout01Icon,
   Menu01Icon,
   UserIcon,
+  UserRemove01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 
-import { clearAccessToken, getAccessToken, getCurrentUser } from "../lib/api";
+import {
+  clearAccessToken,
+  deleteAccount,
+  getAccessToken,
+  getCurrentUser,
+} from "../lib/api";
 
 import logoUrl from "../assets/logo.svg";
 import { Spinner } from "../components/Spinner";
@@ -42,6 +49,9 @@ export function Header() {
   const [user, setUser] = useState(null);
   const [authPending, setAuthPending] = useState(() => !!getAccessToken());
   const [menuOpen, setMenuOpen] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const deleteCancelRef = useRef(null);
 
   useEffect(() => {
     if (!getAccessToken()) {
@@ -68,6 +78,31 @@ export function Header() {
     clearAccessToken();
     setUser(null);
     navigate("/auth");
+  };
+
+  useEffect(() => {
+    if (deleteConfirmOpen) {
+      deleteCancelRef.current?.focus();
+    }
+  }, [deleteConfirmOpen]);
+
+  const handleDeleteAccount = async () => {
+    setDeletingAccount(true);
+    try {
+      await deleteAccount();
+      clearAccessToken();
+      setUser(null);
+      setDeleteConfirmOpen(false);
+      setMenuOpen(false);
+      toast.success("Account deleted");
+      navigate("/", { replace: true });
+    } catch (err) {
+      toast.error("Could not delete your account", {
+        description: err.message,
+      });
+    } finally {
+      setDeletingAccount(false);
+    }
   };
 
   return (
@@ -200,6 +235,18 @@ export function Header() {
                   />
                   <span>Logout</span>
                 </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => setDeleteConfirmOpen(true)}
+                  className="cursor-pointer rounded-none px-3 py-2 text-sm font-semibold uppercase tracking-[0.15em] text-[#FF0000] hover:bg-[#FF0000] hover:text-white focus:bg-[#FF0000] focus:text-white"
+                >
+                  <HugeiconsIcon
+                    icon={UserRemove01Icon}
+                    size={16}
+                    strokeWidth={2}
+                    className="mr-2"
+                  />
+                  <span>Delete account</span>
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -228,8 +275,72 @@ export function Header() {
                 Admin
               </NavLink>
             )}
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                setDeleteConfirmOpen(true);
+              }}
+              className="flex h-12 cursor-pointer items-center border-t-[3px] border-black px-3 text-left text-sm font-semibold uppercase tracking-[0.15em] text-[#FF0000] hover:bg-[#FF0000] hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0000FF]"
+            >
+              Delete account
+            </button>
           </div>
         </nav>
+      )}
+      {deleteConfirmOpen && user && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 px-4"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !deletingAccount) {
+              setDeleteConfirmOpen(false);
+            }
+          }}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-account-title"
+            aria-describedby="delete-account-description"
+            className="w-full max-w-md border-[3px] border-black bg-white p-6 text-black shadow-none"
+          >
+            <h2
+              id="delete-account-title"
+              className="font-display text-2xl uppercase leading-none"
+            >
+              Delete account?
+            </h2>
+            <p
+              id="delete-account-description"
+              className="mt-4 font-mono text-sm leading-relaxed"
+            >
+              This permanently deletes your account and all of your short
+              urls. This action cannot be undone.
+            </p>
+            <div className="mt-6 flex flex-wrap justify-end gap-2">
+              <button
+                ref={deleteCancelRef}
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => setDeleteConfirmOpen(false)}
+                className="inline-flex cursor-pointer items-center border-[3px] border-black bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-black hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0000FF] disabled:cursor-not-allowed"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={handleDeleteAccount}
+                aria-label={`Permanently delete account ${user.username}`}
+                className="inline-flex cursor-pointer items-center gap-2 border-[3px] border-black bg-[#FF0000] px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] text-white hover:bg-white hover:text-[#FF0000] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0000FF] disabled:cursor-not-allowed"
+              >
+                {deletingAccount && <Spinner size={14} />}
+                {deletingAccount ? "Deleting..." : "Delete account"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </header>
   );
