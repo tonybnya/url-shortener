@@ -1,6 +1,7 @@
 import {
   Copy01Icon,
   CopyCheckIcon,
+  Download01Icon,
   QrCode01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -256,8 +257,14 @@ const LandingPage = () => {
                         type="button"
                         onClick={handleDownloadQr}
                         aria-label="Download QR code as PNG"
-                        className={`${secondaryButtonClass} mt-2 cursor-pointer`}
+                        className={`mt-3 inline-flex cursor-pointer items-center gap-2 border-[3px] border-black bg-black px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] text-white hover:bg-white hover:text-black active:border-[5px] ${focusClass}`}
                       >
+                        <HugeiconsIcon
+                          icon={Download01Icon}
+                          size={16}
+                          strokeWidth={2}
+                          aria-hidden="true"
+                        />
                         Download PNG
                       </button>
                     </div>
