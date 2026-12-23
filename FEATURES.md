@@ -59,7 +59,7 @@ https://shortli.fastapicloud.dev/{short_code}
 ### Account capabilities
 
 - View the current user through `GET /api/v1/auth/me`.
-- Change password from the dashboard (`POST /api/v1/auth/change-password`, rate-limited like login): the current password is verified before the new Argon2 hash is stored. Existing sessions stay valid until their JWT expires.
+- Change password from the avatar menu's Account submenu (`POST /api/v1/auth/change-password`, rate-limited like login): the current password is verified before the new Argon2 hash is stored. Existing sessions stay valid until their JWT expires. Each password field has an eye toggle to reveal what was typed.
 - `is_admin` is included in the current-user response.
 - Log out or permanently delete the account from the header account dropdown. Mobile users can also delete the account from the hamburger menu.
 - Account deletion is available from the header account dropdown on desktop and from the mobile hamburger menu.
@@ -315,7 +315,7 @@ Password hashes are never included in admin exports.
 - On desktop, Dashboard and Admin are inline links.
 - On mobile, Dashboard and Admin move into a hamburger menu.
 - Logged-out users see a Log in button instead.
-- Avatar dropdown provides “My Urls” and Logout for authenticated users.
+- Avatar dropdown provides “My Urls”, an “Account” submenu (Change password, Delete account), and Logout for authenticated users. The mobile menu carries the same Change password and Delete account actions.
 - Avatar, Dashboard, Admin, hamburger, and Log in controls are aligned to the same 40px header-control height.
 
 ### Footer

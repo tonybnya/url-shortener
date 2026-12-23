@@ -1,10 +1,13 @@
 import {
   Cancel01Icon,
+  Key01Icon,
   Link01Icon,
   Logout01Icon,
   Menu01Icon,
   UserIcon,
   UserRemove01Icon,
+  ViewIcon,
+  ViewOffIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useEffect, useRef, useState } from "react";
@@ -12,6 +15,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 import {
+  changePassword,
   clearAccessToken,
   deleteAccount,
   getAccessToken,
@@ -28,8 +32,18 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu";
+import { ErrorMessage } from "../components/ErrorMessage";
+import {
+  focusClass,
+  inputClass,
+  primaryButtonClass,
+  secondaryButtonClass,
+} from "../lib/classes";
 
 const navLinkClass = ({ isActive }) =>
   [
@@ -43,6 +57,58 @@ const mobileNavLinkClass = ({ isActive }) =>
     isActive ? "bg-black text-white" : "text-black",
   ].join(" ");
 
+function PasswordField({
+  id,
+  label,
+  value,
+  onChange,
+  autoComplete,
+  minLength,
+  disabled,
+}) {
+  const [show, setShow] = useState(false);
+  return (
+    <div>
+      <label
+        htmlFor={id}
+        className="font-display text-sm uppercase leading-none"
+      >
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          id={id}
+          name={id}
+          type={show ? "text" : "password"}
+          required
+          minLength={minLength}
+          maxLength={128}
+          autoComplete={autoComplete}
+          value={value}
+          onChange={onChange}
+          disabled={disabled}
+          className={`${inputClass} pr-12`}
+        />
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => setShow((visible) => !visible)}
+          aria-label={`${show ? "Hide" : "Show"} ${label.toLowerCase()}`}
+          aria-pressed={show}
+          className={`absolute inset-y-0 right-0 flex w-11 items-center justify-center text-black hover:text-[#0000FF] disabled:cursor-not-allowed ${focusClass}`}
+        >
+          <HugeiconsIcon
+            icon={show ? ViewOffIcon : ViewIcon}
+            size={20}
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function Header() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -52,6 +118,12 @@ export function Header() {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const deleteCancelRef = useRef(null);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState(null);
 
   useEffect(() => {
     if (!getAccessToken()) {
@@ -104,6 +176,58 @@ export function Header() {
       setDeletingAccount(false);
     }
   };
+
+  const openPasswordModal = () => {
+    setPasswordError(null);
+    setPasswordOpen(true);
+  };
+
+  const handleChangePassword = async (event) => {
+    event.preventDefault();
+    setPasswordError(null);
+
+    if (newPassword !== confirmPassword) {
+      setPasswordError("New passwords do not match.");
+      return;
+    }
+    if (newPassword.length < 8) {
+      setPasswordError("New password must be at least 8 characters.");
+      return;
+    }
+
+    setChangingPassword(true);
+    try {
+      await changePassword({
+        current_password: currentPassword,
+        new_password: newPassword,
+      });
+      toast.success("Password changed", {
+        description: "Use your new password next time you log in.",
+      });
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordOpen(false);
+    } catch (err) {
+      setPasswordError(err.message);
+      toast.error("Could not change password", { description: err.message });
+    } finally {
+      setChangingPassword(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!passwordOpen) {
+      return;
+    }
+    const onKeyDown = (event) => {
+      if (event.key === "Escape" && !changingPassword) {
+        setPasswordOpen(false);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [passwordOpen, changingPassword]);
 
   return (
     <header className="sticky top-0 z-50 border-b-[3px] border-black bg-white">
@@ -221,6 +345,46 @@ export function Header() {
                   />
                   My Urls
                 </DropdownMenuItem>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger className="cursor-pointer rounded-none px-3 py-2 text-sm font-semibold uppercase tracking-[0.15em] hover:bg-black hover:text-white focus:bg-black focus:text-white">
+                    <HugeiconsIcon
+                      icon={UserIcon}
+                      size={16}
+                      strokeWidth={2}
+                      className="mr-2"
+                    />
+                    Account
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent
+                    side="left"
+                    className="w-56 rounded-none border-[3px] border-black bg-white p-0 text-black shadow-none ring-0"
+                  >
+                    <DropdownMenuItem
+                      onClick={openPasswordModal}
+                      className="cursor-pointer rounded-none px-3 py-2 text-sm font-semibold uppercase tracking-[0.15em] hover:bg-black hover:text-white focus:bg-black focus:text-white"
+                    >
+                      <HugeiconsIcon
+                        icon={Key01Icon}
+                        size={16}
+                        strokeWidth={2}
+                        className="mr-2"
+                      />
+                      <span>Change password</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => setDeleteConfirmOpen(true)}
+                      className="cursor-pointer rounded-none px-3 py-2 text-sm font-semibold uppercase tracking-[0.15em] text-[#FF0000] hover:bg-[#FF0000] hover:text-white focus:bg-[#FF0000] focus:text-white"
+                    >
+                      <HugeiconsIcon
+                        icon={UserRemove01Icon}
+                        size={16}
+                        strokeWidth={2}
+                        className="mr-2"
+                      />
+                      <span>Delete account</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
                 <DropdownMenuItem
                   onClick={handleLogout}
                   className="cursor-pointer rounded-none px-3 py-2 text-sm font-semibold uppercase tracking-[0.15em] text-[#FF0000] hover:bg-[#FF0000] hover:text-white focus:bg-[#FF0000] focus:text-white"
@@ -232,18 +396,6 @@ export function Header() {
                     className="mr-2"
                   />
                   <span>Logout</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => setDeleteConfirmOpen(true)}
-                  className="cursor-pointer rounded-none px-3 py-2 text-sm font-semibold uppercase tracking-[0.15em] text-[#FF0000] hover:bg-[#FF0000] hover:text-white focus:bg-[#FF0000] focus:text-white"
-                >
-                  <HugeiconsIcon
-                    icon={UserRemove01Icon}
-                    size={16}
-                    strokeWidth={2}
-                    className="mr-2"
-                  />
-                  <span>Delete account</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -277,6 +429,16 @@ export function Header() {
               type="button"
               onClick={() => {
                 setMenuOpen(false);
+                openPasswordModal();
+              }}
+              className="flex h-12 cursor-pointer items-center border-t-[3px] border-black px-3 text-left text-sm font-semibold uppercase tracking-[0.15em] hover:bg-black hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0000FF]"
+            >
+              Change password
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
                 setDeleteConfirmOpen(true);
               }}
               className="flex h-12 cursor-pointer items-center border-t-[3px] border-black px-3 text-left text-sm font-semibold uppercase tracking-[0.15em] text-[#FF0000] hover:bg-[#FF0000] hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0000FF]"
@@ -285,6 +447,92 @@ export function Header() {
             </button>
           </div>
         </nav>
+      )}
+      {passwordOpen && user && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 px-4"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !changingPassword) {
+              setPasswordOpen(false);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="change-password-heading"
+            className="w-full max-w-md border-[3px] border-black bg-white p-6 text-black shadow-none"
+          >
+            <h2
+              id="change-password-heading"
+              className="font-display text-2xl uppercase leading-none"
+            >
+              Change password
+            </h2>
+            <form onSubmit={handleChangePassword} className="mt-6">
+              <div className="grid grid-cols-1 gap-5">
+                <PasswordField
+                  id="currentPassword"
+                  label="Current password"
+                  autoComplete="current-password"
+                  value={currentPassword}
+                  onChange={(event) =>
+                    setCurrentPassword(event.target.value)
+                  }
+                  disabled={changingPassword}
+                />
+                <PasswordField
+                  id="newPassword"
+                  label="New password"
+                  autoComplete="new-password"
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                  disabled={changingPassword}
+                />
+                <PasswordField
+                  id="confirmPassword"
+                  label="Confirm new password"
+                  autoComplete="new-password"
+                  minLength={8}
+                  value={confirmPassword}
+                  onChange={(event) =>
+                    setConfirmPassword(event.target.value)
+                  }
+                  disabled={changingPassword}
+                />
+              </div>
+
+              <ErrorMessage className="mt-4">{passwordError}</ErrorMessage>
+
+              <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={changingPassword}
+                  onClick={() => setPasswordOpen(false)}
+                  className={`${secondaryButtonClass} cursor-pointer disabled:cursor-not-allowed disabled:border-[#CCCCCC] disabled:bg-[#F5F5F5] disabled:text-black`}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={changingPassword}
+                  className={`${primaryButtonClass} cursor-pointer disabled:cursor-not-allowed disabled:border-[#CCCCCC] disabled:bg-[#F5F5F5] disabled:text-black`}
+                >
+                  {changingPassword ? (
+                    <span className="inline-flex items-center gap-2">
+                      <Spinner size={14} />
+                      Changing...
+                    </span>
+                  ) : (
+                    "Change password"
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
       {deleteConfirmOpen && user && (
         <div
