@@ -71,6 +71,7 @@ const LandingPage = () => {
             share. Add a title, claim a custom alias, or set an expiry date.
             That is the whole product.
           </p>
+          {/* Hero CTAs hidden for now; the shorten form below is the entry point.
           <div className="mt-8 flex flex-wrap gap-4">
             <a href="#shorten" className={primaryButtonClass}>
               Shorten a url
@@ -79,6 +80,7 @@ const LandingPage = () => {
               View dashboard
             </Link>
           </div>
+          */}
           <form
             id="shorten"
             onSubmit={handleSubmit}
