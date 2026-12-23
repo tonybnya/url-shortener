@@ -1,8 +1,8 @@
 # Shortli - Complete Feature Inventory
 
-Shortli is a full-stack URL shortener. Authenticated users convert long URLs into short links, manage those links from a dashboard, and share them through the application's root domain. Administrators get product-wide statistics, charts, lists, and data exports.
+Shortli is a full-stack URL shortener. Authenticated users convert long URLs into short urls, manage those urls from a dashboard, and share them through the application's root domain. Administrators get product-wide statistics, charts, lists, and data exports.
 
-The React single-page application and FastAPI backend are deployed together. In production, canonical short links use the form:
+The React single-page application and FastAPI backend are deployed together. In production, canonical short urls use the form:
 
 ```text
 https://shortli.fastapicloud.dev/{short_code}
@@ -23,12 +23,12 @@ https://shortli.fastapicloud.dev/{short_code}
 
 - `GET /health` returns `{"status":"ok"}` for deployment and uptime probes.
 
-### Short-link resolution
+### Short-url resolution
 
 - Root-level `GET /{short_code}` redirects visitors to the stored long URL with HTTP `307`.
 - Redirect targets are cached in Redis when Redis is configured.
 - Unknown, deleted, and expired codes return `404`.
-- Non-short-code paths, such as SPA deep links, fall through to the built frontend.
+- Non-short-code paths, such as SPA deep urls, fall through to the built frontend.
 - Static frontend files such as `favicon.ico` are served correctly.
 
 ## 2. Authentication and accounts
@@ -38,7 +38,7 @@ https://shortli.fastapicloud.dev/{short_code}
 - Dedicated `/auth` page with Log in and Sign up modes.
 - Mode-specific subtitles:
   - Login: “New to Shortli? Sign up free and start shortening urls.”
-  - Signup: “Create your free account to turn long urls into short, shareable links.”
+  - Signup: “Create your free account to turn long urls into short, shareable urls.”
 - Username validation: 3–20 characters.
 - Password validation: 8–128 characters.
 - Signup requires password confirmation and acceptance of the terms checkbox.
@@ -68,7 +68,7 @@ https://shortli.fastapicloud.dev/{short_code}
 
 ### Create form
 
-Authenticated users can create a short link with:
+Authenticated users can create a short url with:
 
 - Long URL — required, validated as an HTTP/HTTPS URL, maximum 2,048 characters.
 - Title — optional, trimmed, maximum 100 characters.
@@ -99,7 +99,7 @@ Behavior details:
 
 ### Broken-URL protection
 
-Before a genuinely new short link is created, the backend probes the destination.
+Before a genuinely new short url is created, the backend probes the destination.
 
 - Network failures, DNS failures, timeouts, and most HTTP error statuses are treated as broken.
 - HTTP `401`, `403`, `405`, and `429` are treated as reachable because they commonly indicate bot blocking rather than a dead page.
@@ -112,7 +112,7 @@ Before a genuinely new short link is created, the backend probes the destination
 - Deduplication is scoped per user and destination URL.
 - Resubmitting an already-shortened long URL returns the existing code with HTTP `200` and the UI message “Url already exists”.
 - A newly created code returns HTTP `201` and the UI message “Url shortened”.
-- If a custom alias is supplied for a URL that already has a code, the existing code is returned rather than creating a second link.
+- If a custom alias is supplied for a URL that already has a code, the existing code is returned rather than creating a second url.
 - Reserved custom aliases, in any letter case, are:
   - `health`
   - `assets`
@@ -123,14 +123,14 @@ Before a genuinely new short link is created, the backend probes the destination
 
 ### URL list
 
-The dashboard displays the signed-in user's links, newest first, with:
+The dashboard displays the signed-in user's urls, newest first, with:
 
 - Total saved count, or matching count while filters are active.
-- Five links per page.
+- Five urls per page.
 - Clickable page numbers with ellipsis windowing for large page counts.
 - Guidance for empty states:
-  - No links have been created yet.
-  - No links match the current search or filters.
+  - No urls have been created yet.
+  - No urls match the current search or filters.
 
 ### Search
 
@@ -144,8 +144,8 @@ The dashboard displays the signed-in user's links, newest first, with:
 
 ### Filters
 
-- Link type:
-  - All links
+- Url type:
+  - All urls
   - Custom alias
   - Standard/generated
 - Expiry:
@@ -155,7 +155,7 @@ The dashboard displays the signed-in user's links, newest first, with:
 - “Clear search and filters” action appears while filters are active.
 - Filtered totals drive pagination correctly.
 
-### Link row contents
+### Url row contents
 
 Each row shows:
 
@@ -221,7 +221,7 @@ Both paths use the same resolution logic:
 - A URL may have no expiry or a fixed expiry time.
 - Expired URLs are purged:
   - On list, create, export, and admin-stats reads.
-  - When an expired short link is visited.
+  - When an expired short url is visited.
   - Hourly by a background purge loop.
 - Before an expired row is deleted, a snapshot is inserted into `expired_urls`.
 - After expiry, the short code returns `404`.
@@ -285,7 +285,7 @@ The stats API also exposes expired-in-last-7-days data for reports.
 - 14-day bar chart: URLs deleted per day.
 - 14-day bar chart: users deleted per day.
 - Charts are responsive and include accessible text summaries.
-- Top users ranked by live link count, with proportional bars. Users with zero live links do not appear in this list.
+- Top users ranked by live url count, with proportional bars. Users with zero live urls do not appear in this list.
 - Recent URLs with owner, creation date, alias status, and expiry status.
 - Recent deletions with owner, deletion date, original creation date, and alias status.
 - Recent user deletions with username, account creation date, and deletion date.
@@ -312,7 +312,7 @@ Password hashes are never included in admin exports.
 - On desktop, Dashboard and Admin are inline links.
 - On mobile, Dashboard and Admin move into a hamburger menu.
 - Logged-out users see a Log in button instead.
-- Avatar dropdown provides “My Links” and Logout for authenticated users.
+- Avatar dropdown provides “My Urls” and Logout for authenticated users.
 - Avatar, Dashboard, Admin, hamburger, and Log in controls are aligned to the same 40px header-control height.
 
 ### Footer
@@ -375,21 +375,21 @@ Append-only audit snapshots written when URLs are purged because their expiry pa
 
 ## 11. API inventory
 
-| Method and path | Access | Purpose |
-| --- | --- | --- |
-| `POST /api/v1/auth/register` | Public | Create an account |
-| `POST /api/v1/auth/login` | Public, rate-limited | Log in and receive a JWT |
-| `GET /api/v1/auth/me` | Authenticated | Get current user |
-| `DELETE /api/v1/auth/me` | Authenticated | Delete account and snapshot its URLs |
-| `POST /api/v1/urls/preview` | Authenticated | Fetch title, description, tags, reachability, and alias suggestions |
-| `POST /api/v1/urls` | Authenticated | Create or return the existing short link |
-| `GET /api/v1/urls` | Authenticated | List the user's URLs with search, filters, and pagination |
-| `GET /api/v1/urls/export-data` | Authenticated | Export only the caller's URLs as CSV or JSON |
-| `DELETE /api/v1/urls/{short_code}` | Authenticated owner | Delete a URL and snapshot it |
-| `GET /api/v1/admin/stats` | Admin | Product-wide statistics, series, lists, and charts data |
-| `GET /api/v1/admin/export-data` | Admin | Export users, URLs, deletions, and expirations |
-| `GET /health` | Public | Health probe |
-| `GET /{short_code}` | Public | Canonical root-domain redirect |
+| Method and path                    | Access               | Purpose                                                             |
+| ---------------------------------- | -------------------- | ------------------------------------------------------------------- |
+| `POST /api/v1/auth/register`       | Public               | Create an account                                                   |
+| `POST /api/v1/auth/login`          | Public, rate-limited | Log in and receive a JWT                                            |
+| `GET /api/v1/auth/me`              | Authenticated        | Get current user                                                    |
+| `DELETE /api/v1/auth/me`           | Authenticated        | Delete account and snapshot its URLs                                |
+| `POST /api/v1/urls/preview`        | Authenticated        | Fetch title, description, tags, reachability, and alias suggestions |
+| `POST /api/v1/urls`                | Authenticated        | Create or return the existing short url                             |
+| `GET /api/v1/urls`                 | Authenticated        | List the user's URLs with search, filters, and pagination           |
+| `GET /api/v1/urls/export-data`     | Authenticated        | Export only the caller's URLs as CSV or JSON                        |
+| `DELETE /api/v1/urls/{short_code}` | Authenticated owner  | Delete a URL and snapshot it                                        |
+| `GET /api/v1/admin/stats`          | Admin                | Product-wide statistics, series, lists, and charts data             |
+| `GET /api/v1/admin/export-data`    | Admin                | Export users, URLs, deletions, and expirations                      |
+| `GET /health`                      | Public               | Health probe                                                        |
+| `GET /{short_code}`                | Public               | Canonical root-domain redirect                                      |
 
 Authenticated creation also enforces reachability for new destinations. Preview uses the same public-URL and redirect safeguards.
 
@@ -457,18 +457,18 @@ The backend pytest suite covers:
 
 The current application does **not** provide:
 
-- Click or visit analytics for short links.
-- Editing an existing short link's destination, title, alias, or expiry after creation.
+- Click or visit analytics for short urls.
+- Editing an existing short url's destination, title, alias, or expiry after creation.
 - Bulk create, bulk delete, or bulk export selection beyond all-user/all-admin exports.
 - Password reset or email-based account recovery.
 - Email verification.
 - Profile pictures or avatar image upload.
-- Teams, shared workspaces, or per-link sharing permissions.
+- Teams, shared workspaces, or per-url sharing permissions.
 - API keys for programmatic access.
 - Custom domains.
 - QR-code colors, embedded logos, custom sizes, or branded QR styling.
 - Persisted preview tags or descriptions.
-- A working internal `/url/:id` detail page; that route is currently a placeholder, while real short links resolve through the backend root redirect.
+- A working internal `/url/:id` detail page; that route is currently a placeholder, while real short urls resolve through the backend root redirect.
 - Client-side `/:id` redirect handling; backend routing handles valid short codes before SPA fallback behavior applies.
 
 ## 17. Configuration surface
