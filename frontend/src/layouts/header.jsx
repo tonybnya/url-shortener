@@ -506,7 +506,7 @@ export function Header() {
 
               <ErrorMessage className="mt-4">{passwordError}</ErrorMessage>
 
-              <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
                   disabled={changingPassword}
