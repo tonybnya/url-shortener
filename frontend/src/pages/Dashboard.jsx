@@ -29,7 +29,12 @@ import {
   listUrls,
   previewUrl,
 } from "../lib/api";
-import { focusClass, inputClass, primaryButtonClass } from "../lib/classes";
+import {
+  focusClass,
+  inputClass,
+  primaryButtonClass,
+  secondaryButtonClass,
+} from "../lib/classes";
 
 const PAGE_SIZE = 5;
 
@@ -96,8 +101,22 @@ const Dashboard = () => {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [changingPassword, setChangingPassword] = useState(false);
   const [passwordError, setPasswordError] = useState(null);
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const listTop = useRef(null);
   const qrSvgRef = useRef(null);
+
+  useEffect(() => {
+    if (!passwordOpen) {
+      return;
+    }
+    const onKeyDown = (event) => {
+      if (event.key === "Escape" && !changingPassword) {
+        setPasswordOpen(false);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [passwordOpen, changingPassword]);
 
   // Debounce typing so each keystroke does not hit the API. Applying the
   // query also resets to the first page of results.
@@ -260,6 +279,7 @@ const Dashboard = () => {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
+      setPasswordOpen(false);
     } catch (err) {
       setPasswordError(err.message);
       toast.error("Could not change password", { description: err.message });
@@ -604,99 +624,141 @@ const Dashboard = () => {
         </div>
       </form>
 
-      <section
-        className="mt-8 border-[3px] border-black bg-white p-6"
-        aria-labelledby="change-password-heading"
-      >
-        <h2
-          id="change-password-heading"
-          className="font-display text-2xl uppercase leading-none"
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-[3px] border-black bg-white p-6">
+        <h2 className="font-display text-2xl uppercase leading-none">
+          Account
+        </h2>
+        <button
+          type="button"
+          onClick={() => {
+            setPasswordError(null);
+            setPasswordOpen(true);
+          }}
+          className={`${secondaryButtonClass} cursor-pointer`}
         >
           Change password
-        </h2>
-        <form onSubmit={handleChangePassword} className="mt-6">
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
-            <div>
-              <label
-                htmlFor="currentPassword"
-                className="font-display text-sm uppercase leading-none"
-              >
-                Current password
-              </label>
-              <input
-                id="currentPassword"
-                name="currentPassword"
-                type="password"
-                required
-                maxLength={128}
-                autoComplete="current-password"
-                value={currentPassword}
-                onChange={(event) => setCurrentPassword(event.target.value)}
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="newPassword"
-                className="font-display text-sm uppercase leading-none"
-              >
-                New password
-              </label>
-              <input
-                id="newPassword"
-                name="newPassword"
-                type="password"
-                required
-                minLength={8}
-                maxLength={128}
-                autoComplete="new-password"
-                value={newPassword}
-                onChange={(event) => setNewPassword(event.target.value)}
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="confirmPassword"
-                className="font-display text-sm uppercase leading-none"
-              >
-                Confirm new password
-              </label>
-              <input
-                id="confirmPassword"
-                name="confirmPassword"
-                type="password"
-                required
-                minLength={8}
-                maxLength={128}
-                autoComplete="new-password"
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-                className={inputClass}
-              />
-            </div>
-          </div>
+        </button>
+      </div>
 
-          <ErrorMessage className="mt-4">{passwordError}</ErrorMessage>
-
-          <div className="mt-6">
-            <button
-              type="submit"
-              disabled={changingPassword}
-              className={`${primaryButtonClass} cursor-pointer disabled:cursor-not-allowed disabled:border-[#CCCCCC] disabled:bg-[#F5F5F5] disabled:text-black`}
+      {passwordOpen && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 px-4"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !changingPassword) {
+              setPasswordOpen(false);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="change-password-heading"
+            className="w-full max-w-md border-[3px] border-black bg-white p-6 text-black shadow-none"
+          >
+            <h2
+              id="change-password-heading"
+              className="font-display text-2xl uppercase leading-none"
             >
-              {changingPassword ? (
-                <span className="inline-flex items-center gap-2">
-                  <Spinner size={14} />
-                  Changing...
-                </span>
-              ) : (
-                "Change password"
-              )}
-            </button>
+              Change password
+            </h2>
+            <form onSubmit={handleChangePassword} className="mt-6">
+              <div className="grid grid-cols-1 gap-5">
+                <div>
+                  <label
+                    htmlFor="currentPassword"
+                    className="font-display text-sm uppercase leading-none"
+                  >
+                    Current password
+                  </label>
+                  <input
+                    id="currentPassword"
+                    name="currentPassword"
+                    type="password"
+                    required
+                    maxLength={128}
+                    autoComplete="current-password"
+                    value={currentPassword}
+                    onChange={(event) =>
+                      setCurrentPassword(event.target.value)
+                    }
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="newPassword"
+                    className="font-display text-sm uppercase leading-none"
+                  >
+                    New password
+                  </label>
+                  <input
+                    id="newPassword"
+                    name="newPassword"
+                    type="password"
+                    required
+                    minLength={8}
+                    maxLength={128}
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="confirmPassword"
+                    className="font-display text-sm uppercase leading-none"
+                  >
+                    Confirm new password
+                  </label>
+                  <input
+                    id="confirmPassword"
+                    name="confirmPassword"
+                    type="password"
+                    required
+                    minLength={8}
+                    maxLength={128}
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(event) =>
+                      setConfirmPassword(event.target.value)
+                    }
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+
+              <ErrorMessage className="mt-4">{passwordError}</ErrorMessage>
+
+              <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={changingPassword}
+                  onClick={() => setPasswordOpen(false)}
+                  className={`${secondaryButtonClass} cursor-pointer disabled:cursor-not-allowed disabled:border-[#CCCCCC] disabled:bg-[#F5F5F5] disabled:text-black`}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={changingPassword}
+                  className={`${primaryButtonClass} cursor-pointer disabled:cursor-not-allowed disabled:border-[#CCCCCC] disabled:bg-[#F5F5F5] disabled:text-black`}
+                >
+                  {changingPassword ? (
+                    <span className="inline-flex items-center gap-2">
+                      <Spinner size={14} />
+                      Changing...
+                    </span>
+                  ) : (
+                    "Change password"
+                  )}
+                </button>
+              </div>
+            </form>
           </div>
-        </form>
-      </section>
+        </div>
+      )}
 
       <div className="mt-8 border-[3px] border-black bg-white p-6">
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-[1fr_12rem_12rem]">
