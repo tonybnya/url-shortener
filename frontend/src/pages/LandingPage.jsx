@@ -1,3 +1,9 @@
+import {
+  Copy01Icon,
+  CopyCheckIcon,
+  QrCode01Icon,
+} from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import { useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Link } from "react-router-dom";
@@ -188,32 +194,45 @@ const LandingPage = () => {
             <ErrorMessage className="mt-4">{error}</ErrorMessage>
             {result && (
               <>
-                <div className="mt-4 flex flex-wrap items-center gap-3 border-[3px] border-black bg-[#F0F0F0] px-4 py-3">
+                <div className="mt-4 flex flex-col gap-3 border-[3px] border-black bg-[#F0F0F0] px-4 py-3">
                   <a
                     href={result}
                     target="_blank"
                     rel="noreferrer"
-                    className="min-w-0 flex-1 break-all font-mono text-sm font-bold text-[#0000FF] underline decoration-[3px] underline-offset-4"
+                    className="min-w-0 break-all font-mono text-sm font-bold text-[#0000FF] underline decoration-[3px] underline-offset-4"
                   >
                     {result}
                   </a>
-                  <button
-                    type="button"
-                    onClick={handleCopy}
-                    className={`${secondaryButtonClass} cursor-pointer`}
-                  >
-                    {copied ? "Copied" : "Copy"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setQrOpen((open) => !open)}
-                    aria-expanded={qrOpen}
-                    aria-controls="guest-qr"
-                    aria-label={qrOpen ? "Hide QR code" : "Show QR code"}
-                    className={`${secondaryButtonClass} cursor-pointer`}
-                  >
-                    {qrOpen ? "Hide QR" : "QR code"}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleCopy}
+                      aria-label={copied ? "Copied" : "Copy short url"}
+                      className={`inline-flex shrink-0 cursor-pointer items-center border-[3px] border-black px-3 py-2 active:border-[5px] ${copied ? "bg-black text-white" : "bg-white hover:bg-black hover:text-white"} ${focusClass}`}
+                    >
+                      <HugeiconsIcon
+                        icon={copied ? CopyCheckIcon : Copy01Icon}
+                        size={16}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setQrOpen((open) => !open)}
+                      aria-expanded={qrOpen}
+                      aria-controls="guest-qr"
+                      aria-label={qrOpen ? "Hide QR code" : "Show QR code"}
+                      className={`inline-flex shrink-0 cursor-pointer items-center border-[3px] border-black px-3 py-2 active:border-[5px] ${qrOpen ? "bg-black text-white" : "bg-white hover:bg-black hover:text-white"} ${focusClass}`}
+                    >
+                      <HugeiconsIcon
+                        icon={QrCode01Icon}
+                        size={16}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </div>
                 </div>
                 {qrOpen && (
                   <div
