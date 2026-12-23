@@ -6,11 +6,12 @@ Author      : @tonybnya
 
 import os
 import sys
+from datetime import UTC, datetime
 from typing import Annotated
 
 import jwt
 import redis
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 from slowapi import Limiter
@@ -22,7 +23,7 @@ from sqlmodel import col, select
 from cache import delete_cached
 from database import SessionDep
 from models import Url, User, snapshot_deleted_url, snapshot_deleted_user
-from schemas import UserCreate, UserRead
+from schemas import PasswordChange, UserCreate, UserRead
 from security import (
     DUMMY_PASSWORD_HASH,
     create_access_token,
@@ -172,6 +173,27 @@ OptionalCurrentUser = Annotated[User | None, Depends(get_optional_current_user)]
 @router.get("/me", response_model=UserRead)
 def read_current_user(user: CurrentUser) -> User:
     return user
+
+
+# Rate-limited like login: each call tests a password guess against the hash.
+# Existing JWTs stay valid until they expire (stateless, no revocation list).
+@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit("5/minute")
+def change_password(
+    request: Request,
+    data: PasswordChange,
+    user: CurrentUser,
+    session: SessionDep,
+) -> Response:
+    if not verify_password(data.current_password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Current password is incorrect",
+        )
+    user.password_hash = hash_password(data.new_password)
+    user.updated_at = datetime.now(UTC)
+    session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)

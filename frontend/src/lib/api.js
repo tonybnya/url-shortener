@@ -85,6 +85,27 @@ export async function deleteAccount() {
   }
 }
 
+export async function changePassword({ current_password, new_password }) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/api/v1/auth/change-password`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${getAccessToken()}`,
+      },
+      body: JSON.stringify({ current_password, new_password }),
+    });
+  } catch {
+    throw new Error("Could not reach the server. Try again later.");
+  }
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw toError(data, `Could not change your password (${response.status})`);
+  }
+}
+
 export async function register({ username, password }) {
   let response;
   try {

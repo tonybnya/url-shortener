@@ -33,6 +33,11 @@ class UserCreate(SQLModel):
         return value
 
 
+class PasswordChange(SQLModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
 class UserUpdate(SQLModel):
     username: str | None = Field(default=None, min_length=3, max_length=20)
 

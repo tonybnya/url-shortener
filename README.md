@@ -10,7 +10,7 @@ Shortli is a full-stack URL shortener. Create short urls with custom aliases, ex
 
 **For users**
 
-- Sign up and log in. Passwords hashed with Argon2. JWT sessions, rate-limited login.
+- Sign up and log in. Passwords hashed with Argon2. JWT sessions, rate-limited login. Change your password anytime from the dashboard.
 - No account needed for a quick link: the landing page form shortens a url as a guest. Guest links expire after 24 hours and cannot use custom aliases.
 - Create short urls: 6-character generated code or your own custom alias.
 - Optional title and expiry date per url.
@@ -110,6 +110,7 @@ Base path: `/api/v1`. Authenticated routes need `Authorization: Bearer <token>`.
 | `POST /auth/register`                       | Public               | Create account                                      |
 | `POST /auth/login`                          | Public, rate-limited | Log in, get JWT                                     |
 | `GET /auth/me`                              | Authenticated        | Current user                                        |
+| `POST /auth/change-password`                | Authenticated, rate-limited | Change password (verifies current password) |
 | `DELETE /auth/me`                           | Authenticated        | Delete account (snapshots all urls first)           |
 | `POST /urls/preview`                        | Public, rate-limited | Title, description, tags, reachability, alias ideas |
 | `POST /urls`                                | Optional auth        | Create url, or return the existing one. Guests: rate-limited, 24-hour expiry, no custom alias |

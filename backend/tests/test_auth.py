@@ -100,6 +100,59 @@ def test_ko_login_is_rate_limited(client):
     assert login(client, username="nobody").status_code == 429
 
 
+def change_password(
+    client, headers, current_password="secret123", new_password="newsecret123"
+):
+    return client.post(
+        f"{BASE}/change-password",
+        json={"current_password": current_password, "new_password": new_password},
+        headers=headers,
+    )
+
+
+def test_ok_change_password(client):
+    headers = auth_headers(client)
+
+    assert change_password(client, headers).status_code == 204
+    assert login(client, password="secret123").status_code == 401
+    assert login(client, password="newsecret123").status_code == 200
+
+
+def test_ko_change_password_wrong_current_password(client):
+    headers = auth_headers(client)
+
+    response = change_password(client, headers, current_password="wrongpass")
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Current password is incorrect"
+    # Password is unchanged.
+    assert login(client).status_code == 200
+
+
+def test_ko_change_password_requires_auth(client):
+    assert change_password(client, {}).status_code == 401
+
+
+def test_ko_change_password_rejects_short_new_password(client):
+    headers = auth_headers(client)
+
+    assert change_password(client, headers, new_password="short").status_code == 422
+
+
+def test_ko_change_password_is_rate_limited(client):
+    headers = auth_headers(client)
+
+    for _ in range(5):
+        assert (
+            change_password(client, headers, current_password="wrongpass").status_code
+            == 401
+        )
+
+    assert (
+        change_password(client, headers, current_password="wrongpass").status_code
+        == 429
+    )
+
+
 def test_ok_limiter_falls_back_to_memory_when_redis_unreachable():
     from routers.auth import build_limiter
 

@@ -59,6 +59,7 @@ https://shortli.fastapicloud.dev/{short_code}
 ### Account capabilities
 
 - View the current user through `GET /api/v1/auth/me`.
+- Change password from the dashboard (`POST /api/v1/auth/change-password`, rate-limited like login): the current password is verified before the new Argon2 hash is stored. Existing sessions stay valid until their JWT expires.
 - `is_admin` is included in the current-user response.
 - Log out or permanently delete the account from the header account dropdown. Mobile users can also delete the account from the hamburger menu.
 - Account deletion is available from the header account dropdown on desktop and from the mobile hamburger menu.
@@ -381,6 +382,7 @@ Append-only audit snapshots written when URLs are purged because their expiry pa
 | ---------------------------------- | -------------------- | ------------------------------------------------------------------- |
 | `POST /api/v1/auth/register`       | Public               | Create an account                                                   |
 | `POST /api/v1/auth/login`          | Public, rate-limited | Log in and receive a JWT                                            |
+| `POST /api/v1/auth/change-password` | Authenticated, rate-limited | Change password after verifying the current one        |
 | `GET /api/v1/auth/me`              | Authenticated        | Get current user                                                    |
 | `DELETE /api/v1/auth/me`           | Authenticated        | Delete account and snapshot its URLs                                |
 | `POST /api/v1/urls/preview`        | Public, rate-limited | Fetch title, description, tags, reachability, and alias suggestions |
