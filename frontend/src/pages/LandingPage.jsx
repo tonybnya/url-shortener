@@ -58,7 +58,7 @@ const LandingPage = () => {
       {/* Hero */}
       <section className="grid grid-cols-1 items-center gap-12 lg:min-h-[calc(100dvh-6.25rem)] lg:grid-cols-2 lg:gap-16">
         <div>
-          <h1 className="mt-6 font-display text-[clamp(2.25rem,9vw,4rem)] uppercase leading-none lg:mt-0 [@media(max-height:850px)]:text-[2.75rem]">
+          <h1 className="mt-6 font-display text-[clamp(2.25rem,9vw,4rem)] uppercase leading-none lg:mt-0 lg:text-[clamp(3rem,9vh,5.5rem)]">
             Long urls
             <span className="inline-block bg-black px-3 text-white">in.</span>
             <br />
@@ -66,20 +66,20 @@ const LandingPage = () => {
             <br />
             <span className="inline-block bg-black px-3 text-white">out.</span>
           </h1>
-          <p className="mt-6 max-w-xl text-lg leading-relaxed [@media(max-height:850px)]:mt-3 [@media(max-height:850px)]:text-base">
+          <p className="mt-6 max-w-xl text-lg leading-relaxed lg:mt-8 xl:text-xl">
             Shortli turns long, ugly URLs into short ones you can actually
             share. Add a title, claim a custom alias, or set an expiry date.
             That is the whole product.
           </p>
-          <div className="mt-8 flex flex-wrap gap-4">
-            <a href="#shorten" className={primaryButtonClass}>
+          <div className="mt-8 flex flex-wrap gap-4 lg:mt-10">
+            <a href="#shorten" className={`${primaryButtonClass} xl:px-8 xl:py-4 xl:text-base`}>
               Shorten a url
             </a>
-            <Link to="/dashboard" className={secondaryButtonClass}>
+            <Link to="/dashboard" className={`${secondaryButtonClass} xl:px-8 xl:py-4 xl:text-base`}>
               View dashboard
             </Link>
           </div>
-          <p className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-xs uppercase tracking-[0.15em] [@media(max-height:850px)]:mt-4">
+          <p className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-xs uppercase tracking-[0.15em] lg:mt-10 lg:text-sm">
             <span>6-char codes</span>
             <span aria-hidden="true" className="inline-block size-2 bg-black" />
             <span>Custom aliases</span>
@@ -92,11 +92,11 @@ const LandingPage = () => {
           <form
             id="shorten"
             onSubmit={handleSubmit}
-            className="scroll-mt-24 border-[3px] border-black bg-white p-5 [@media(max-height:850px)]:p-4"
+            className="scroll-mt-24 border-[3px] border-black bg-white p-5 lg:p-7"
           >
             <label
               htmlFor="guestLongUrl"
-              className="font-display text-sm uppercase leading-none"
+              className="font-display text-sm uppercase leading-none lg:text-base"
             >
               Long url
             </label>
@@ -109,13 +109,13 @@ const LandingPage = () => {
               value={longUrl}
               onChange={(event) => setLongUrl(event.target.value)}
               placeholder="https://example.com/very/long/path"
-              className={inputClass}
+              className={`${inputClass} lg:py-4 lg:text-base`}
             />
-            <div className="mt-4 flex flex-wrap items-center gap-4 [@media(max-height:850px)]:mt-3">
+            <div className="mt-4 flex flex-wrap items-center gap-4 lg:mt-6">
               <button
                 type="submit"
                 disabled={creating}
-                className={`${primaryButtonClass} cursor-pointer disabled:cursor-not-allowed disabled:border-[#CCCCCC] disabled:bg-[#F5F5F5] disabled:text-black`}
+                className={`${primaryButtonClass} cursor-pointer disabled:cursor-not-allowed disabled:border-[#CCCCCC] disabled:bg-[#F5F5F5] disabled:text-black xl:px-8 xl:py-4 xl:text-base`}
               >
                 {creating ? (
                   <span className="inline-flex items-center gap-2">
@@ -126,7 +126,7 @@ const LandingPage = () => {
                   "Shorten"
                 )}
               </button>
-              <p className="font-mono text-xs">
+              <p className="font-mono text-xs lg:text-sm">
                 {signedIn
                   ? "Signed in: saved to your dashboard."
                   : "No account needed. Guest links expire in 30 days."}
@@ -153,7 +153,7 @@ const LandingPage = () => {
               </div>
             )}
             {!signedIn && (
-              <p className="mt-3 font-mono text-xs [@media(max-height:850px)]:mt-2">
+              <p className="mt-3 font-mono text-xs lg:mt-4 lg:text-sm">
                 Want titles, custom aliases, and a dashboard?{" "}
                 <Link to="/auth" className="font-bold underline">
                   Create a free account
