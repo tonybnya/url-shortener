@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
 import { Link } from "react-router-dom";
 
 import {
@@ -23,9 +24,12 @@ const LandingPage = () => {
   const [signedIn] = useState(() => Boolean(getAccessToken()));
   const [longUrl, setLongUrl] = useState("");
   const [result, setResult] = useState(null);
+  const [resultCode, setResultCode] = useState(null);
+  const [qrOpen, setQrOpen] = useState(false);
   const [error, setError] = useState(null);
   const [creating, setCreating] = useState(false);
   const [copied, setCopied] = useState(false);
+  const qrSvgRef = useRef(null);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -34,12 +38,61 @@ const LandingPage = () => {
     try {
       const { url } = await createUrl({ long_url: longUrl.trim() });
       setResult(getShortUrl(url.short_code));
+      setResultCode(url.short_code);
+      setQrOpen(false);
       setCopied(false);
       setLongUrl("");
     } catch (err) {
       setError(err.message);
     } finally {
       setCreating(false);
+    }
+  };
+
+  // Same QR-to-PNG rendering as the dashboard: serialize the SVG, rasterize
+  // it at 1024px with a quiet zone, download as {code}-qrcode.png.
+  const handleDownloadQr = async () => {
+    const svg = qrSvgRef.current;
+    if (!svg) {
+      return;
+    }
+    try {
+      const markup = new XMLSerializer().serializeToString(svg);
+      const svgUrl = URL.createObjectURL(
+        new Blob([markup], { type: "image/svg+xml;charset=utf-8" }),
+      );
+      const img = new Image();
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+        img.src = svgUrl;
+      });
+      URL.revokeObjectURL(svgUrl);
+
+      const size = 1024;
+      const quietZone = 128;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, size, size);
+      const inner = size - quietZone * 2;
+      ctx.drawImage(img, quietZone, quietZone, inner, inner);
+
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+      if (!blob) {
+        throw new Error("Could not generate the QR image");
+      }
+      const filename = `${resultCode}-qrcode.png`;
+      const pngUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = pngUrl;
+      anchor.download = filename;
+      anchor.click();
+      URL.revokeObjectURL(pngUrl);
+    } catch {
+      setError("Could not download the QR code. Try again later.");
     }
   };
 
@@ -129,28 +182,69 @@ const LandingPage = () => {
               <p className="font-mono text-xs lg:text-sm">
                 {signedIn
                   ? "Signed in: saved to your dashboard."
-                  : "No account needed. Guest links expire in 30 days."}
+                  : "No account needed. Guest links expire in 24 hours."}
               </p>
             </div>
             <ErrorMessage className="mt-4">{error}</ErrorMessage>
             {result && (
-              <div className="mt-4 flex flex-wrap items-center gap-3 border-[3px] border-black bg-[#F0F0F0] px-4 py-3">
-                <a
-                  href={result}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="min-w-0 flex-1 break-all font-mono text-sm font-bold text-[#0000FF] underline decoration-[3px] underline-offset-4"
-                >
-                  {result}
-                </a>
-                <button
-                  type="button"
-                  onClick={handleCopy}
-                  className={`${secondaryButtonClass} cursor-pointer`}
-                >
-                  {copied ? "Copied" : "Copy"}
-                </button>
-              </div>
+              <>
+                <div className="mt-4 flex flex-wrap items-center gap-3 border-[3px] border-black bg-[#F0F0F0] px-4 py-3">
+                  <a
+                    href={result}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="min-w-0 flex-1 break-all font-mono text-sm font-bold text-[#0000FF] underline decoration-[3px] underline-offset-4"
+                  >
+                    {result}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={handleCopy}
+                    className={`${secondaryButtonClass} cursor-pointer`}
+                  >
+                    {copied ? "Copied" : "Copy"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQrOpen((open) => !open)}
+                    aria-expanded={qrOpen}
+                    aria-controls="guest-qr"
+                    aria-label={qrOpen ? "Hide QR code" : "Show QR code"}
+                    className={`${secondaryButtonClass} cursor-pointer`}
+                  >
+                    {qrOpen ? "Hide QR" : "QR code"}
+                  </button>
+                </div>
+                {qrOpen && (
+                  <div
+                    id="guest-qr"
+                    className="mt-4 flex flex-wrap items-center gap-4 border-[3px] border-black bg-[#F0F0F0] px-4 py-3"
+                  >
+                    <QRCodeSVG
+                      ref={qrSvgRef}
+                      value={result}
+                      size={144}
+                      level="M"
+                      marginSize={0}
+                      bgColor="#FFFFFF"
+                      fgColor="#000000"
+                    />
+                    <div>
+                      <p className="font-mono text-xs uppercase tracking-[0.15em]">
+                        Scan to open
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleDownloadQr}
+                        aria-label="Download QR code as PNG"
+                        className={`${secondaryButtonClass} mt-2 cursor-pointer`}
+                      >
+                        Download PNG
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
             {!signedIn && (
               <p className="mt-3 font-mono text-xs lg:mt-4 lg:text-sm">

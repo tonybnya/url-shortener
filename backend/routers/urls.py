@@ -52,7 +52,7 @@ RESERVED_ALIASES = {"health", "assets", "export"}
 MAX_CODE_ATTEMPTS = 5
 LONG_URL_CACHE_TTL_SECONDS = 60 * 60 * 24
 # Guest links are disposable: capped at this lifetime, no custom aliases.
-GUEST_MAX_AGE = timedelta(days=30)
+GUEST_MAX_AGE = timedelta(hours=24)
 
 
 def get_guest_user(session: Session) -> User:

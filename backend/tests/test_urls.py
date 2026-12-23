@@ -387,7 +387,7 @@ def test_guest_create_short_url_with_forced_expiry(client):
     if expires_at.tzinfo is None:
         expires_at = expires_at.replace(tzinfo=UTC)
     age = expires_at - before
-    assert timedelta(days=29) < age <= timedelta(days=30, seconds=60)
+    assert timedelta(hours=23) < age <= timedelta(hours=24, seconds=60)
 
 
 def test_guest_short_url_redirects(client):
@@ -406,7 +406,7 @@ def test_guest_create_caps_requested_expiry(client):
     expires_at = datetime.fromisoformat(response.json()["expires_at"])
     if expires_at.tzinfo is None:
         expires_at = expires_at.replace(tzinfo=UTC)
-    assert expires_at <= datetime.now(UTC) + timedelta(days=30, seconds=60)
+    assert expires_at <= datetime.now(UTC) + timedelta(hours=24, seconds=60)
 
 
 def test_guest_create_rejects_custom_alias(client):
