@@ -54,11 +54,11 @@ const LandingPage = () => {
   };
 
   return (
-    <div className="space-y-20 py-10">
+    <div className="space-y-20 py-10 lg:pt-0">
       {/* Hero */}
-      <section className="grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
+      <section className="grid grid-cols-1 items-center gap-12 lg:min-h-[calc(100dvh-6.25rem)] lg:grid-cols-2 lg:gap-16">
         <div>
-          <h1 className="mt-6 font-display text-[clamp(2.25rem,9vw,4rem)] uppercase leading-none">
+          <h1 className="mt-6 font-display text-[clamp(2.25rem,9vw,4rem)] uppercase leading-none lg:mt-0 [@media(max-height:850px)]:text-[2.75rem]">
             Long urls
             <span className="inline-block bg-black px-3 text-white">in.</span>
             <br />
@@ -66,7 +66,7 @@ const LandingPage = () => {
             <br />
             <span className="inline-block bg-black px-3 text-white">out.</span>
           </h1>
-          <p className="mt-6 max-w-xl text-lg leading-relaxed">
+          <p className="mt-6 max-w-xl text-lg leading-relaxed [@media(max-height:850px)]:mt-3 [@media(max-height:850px)]:text-base">
             Shortli turns long, ugly URLs into short ones you can actually
             share. Add a title, claim a custom alias, or set an expiry date.
             That is the whole product.
@@ -84,7 +84,7 @@ const LandingPage = () => {
           <form
             id="shorten"
             onSubmit={handleSubmit}
-            className="mt-8 scroll-mt-24 border-[3px] border-black bg-white p-5"
+            className="mt-8 scroll-mt-24 border-[3px] border-black bg-white p-5 lg:mt-6 [@media(max-height:850px)]:p-4"
           >
             <label
               htmlFor="guestLongUrl"
@@ -154,7 +154,7 @@ const LandingPage = () => {
               </p>
             )}
           </form>
-          <p className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-xs uppercase tracking-[0.15em]">
+          <p className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-xs uppercase tracking-[0.15em] [@media(max-height:850px)]:mt-4">
             <span>6-char codes</span>
             <span aria-hidden="true" className="inline-block size-2 bg-black" />
             <span>Custom aliases</span>
