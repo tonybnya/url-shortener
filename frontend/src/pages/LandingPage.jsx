@@ -110,7 +110,9 @@ const LandingPage = () => {
       const inner = size - quietZone * 2;
       ctx.drawImage(img, quietZone, quietZone, inner, inner);
 
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+      const blob = await new Promise((resolve) =>
+        canvas.toBlob(resolve, "image/png"),
+      );
       if (!blob) {
         throw new Error("Could not generate the QR image");
       }
@@ -155,10 +157,16 @@ const LandingPage = () => {
             That is the whole product.
           </p>
           <div className="mt-8 flex flex-wrap gap-4 lg:mt-10">
-            <a href="#shorten" className={`${primaryButtonClass} xl:px-8 xl:py-4 xl:text-base`}>
+            <a
+              href="#shorten"
+              className={`${primaryButtonClass} xl:px-8 xl:py-4 xl:text-base`}
+            >
               Shorten a url
             </a>
-            <Link to="/dashboard" className={`${secondaryButtonClass} xl:px-8 xl:py-4 xl:text-base`}>
+            <Link
+              to="/dashboard"
+              className={`${secondaryButtonClass} xl:px-8 xl:py-4 xl:text-base`}
+            >
               View dashboard
             </Link>
           </div>
@@ -448,7 +456,7 @@ const LandingPage = () => {
       {/* Final CTA */}
       <section className="border-[5px] border-black bg-black px-6 py-16 text-white sm:px-12">
         <p className="font-mono text-sm uppercase tracking-[0.2em]">
-          No ads. No interstitials.
+          No ads. No friction.
         </p>
         <h2 className="mt-4 font-display text-5xl uppercase leading-[1.05] sm:text-6xl">
           Make it short.
