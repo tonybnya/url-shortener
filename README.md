@@ -1,45 +1,48 @@
 # Shortli
 
-**Turn long URLs into short, shareable links in seconds.**
+**Turn long URLs into short, shareable urls in seconds.**
 
 Live: [shortli.fastapicloud.dev](https://shortli.fastapicloud.dev)
 
-Shortli is a full-stack URL shortener. Create short links with custom aliases, expiry dates, and QR codes. Manage them from a dashboard. Share them anywhere. Admins get product-wide stats, charts, and exports.
+Shortli is a full-stack URL shortener. Create short urls with custom aliases, expiry dates, and QR codes. Manage them from a dashboard. Share them anywhere. Admins get product-wide stats, charts, and exports.
 
 ## Features
 
 **For users**
+
 - Sign up and log in. Passwords hashed with Argon2. JWT sessions, rate-limited login.
-- Create short links: 6-character generated code or your own custom alias.
-- Optional title and expiry date per link.
+- Create short urls: 6-character generated code or your own custom alias.
+- Optional title and expiry date per url.
 - Smart preview: paste a URL and get its title, description, tags, reachability status, and alias suggestions automatically.
-- Broken links blocked before creation. The destination is probed first.
-- No duplicates: shortening the same URL twice returns the existing link.
-- Dashboard: search, filter by type and expiry, paginate. Copy, share, delete, or generate a QR code (PNG download included) for any link.
-- Export your links as CSV, JSON, or PDF.
+- Broken urls blocked before creation. The destination is probed first.
+- No duplicates: shortening the same URL twice returns the existing url.
+- Dashboard: search, filter by type and expiry, paginate. Copy, share, delete, or generate a QR code (PNG download included) for any url.
+- Export your urls as CSV, JSON, or PDF.
 
 **For admins**
-- Stats tiles: users, links, aliases, expiring and expired links, deletions, new activity in the last 7 and 14 days.
+
+- Stats tiles: users, urls, aliases, expiring and expired urls, deletions, new activity in the last 7 and 14 days.
 - Charts for creation, expiry, and deletion trends. Top users and recent activity lists.
 - Full exports: CSV, JSON, and branded PDF. Password hashes are never exported.
 
 **Under the hood**
+
 - Redirects served from Redis cache when configured, database otherwise. 307 redirect, 404 for unknown, deleted, or expired codes.
-- Expired links purge hourly and on read. Deleted and expired links are snapshotted to audit tables before removal. Nothing disappears silently.
+- Expired urls purge hourly and on read. Deleted and expired urls are snapshotted to audit tables before removal. Nothing disappears silently.
 - SSRF protection on every outbound fetch: public IPs only, redirect hops revalidated, timeouts and size caps enforced.
-- Ownership checks on every link. Another user's link returns 404, not 403.
+- Ownership checks on every url. Another user's url returns 404, not 403.
 - Single deployment: FastAPI serves the built frontend and the API from one origin.
 
 ## Stack
 
-| Layer | Technology |
-|---|---|
+| Layer    | Technology                                               |
+| -------- | -------------------------------------------------------- |
 | Frontend | React 19, Vite, Tailwind CSS v4, shadcn/ui, React Router |
-| Backend | FastAPI, SQLModel, Pydantic |
-| Database | PostgreSQL in production, SQLite locally |
-| Cache | Redis (optional, fail-open) |
-| Auth | Argon2 password hashing, JWT, SlowAPI rate limiting |
-| Tests | pytest (backend), k6 (load tests) |
+| Backend  | FastAPI, SQLModel, Pydantic                              |
+| Database | PostgreSQL in production, SQLite locally                 |
+| Cache    | Redis (optional, fail-open)                              |
+| Auth     | Argon2 password hashing, JWT, SlowAPI rate limiting      |
+| Tests    | pytest (backend), k6 (load tests)                        |
 
 ## Quick start
 
@@ -95,41 +98,41 @@ The frontend talks to `http://localhost:8000` by default. Override with `VITE_AP
 cd frontend && npm run build
 ```
 
-Vite writes the build to `backend/dist/`. FastAPI serves it, so production is one process and one origin: `https://shortli.fastapicloud.dev/{short_code}` resolves every short link.
+Vite writes the build to `backend/dist/`. FastAPI serves it, so production is one process and one origin: `https://shortli.fastapicloud.dev/{short_code}` resolves every short url.
 
 ## API
 
 Base path: `/api/v1`. Authenticated routes need `Authorization: Bearer <token>`.
 
-| Endpoint | Access | Purpose |
-|---|---|---|
-| `POST /auth/register` | Public | Create account |
-| `POST /auth/login` | Public, rate-limited | Log in, get JWT |
-| `GET /auth/me` | Authenticated | Current user |
-| `DELETE /auth/me` | Authenticated | Delete account (snapshots all links first) |
-| `POST /urls/preview` | Authenticated | Title, description, tags, reachability, alias ideas |
-| `POST /urls` | Authenticated | Create link, or return the existing one |
-| `GET /urls?q=&kind=&expiry=&limit=&offset=` | Authenticated | Search, filter, paginate your links |
-| `GET /urls/export-data?format=csv\|json` | Authenticated | Export your links |
-| `DELETE /urls/{short_code}` | Owner | Delete link (snapshotted first) |
-| `GET /admin/stats` | Admin | Stats, charts, top users, recent lists |
-| `GET /admin/export-data` | Admin | Export users, links, deletions, expirations |
-| `GET /health` | Public | `{"status":"ok"}` |
-| `GET /{short_code}` | Public | Redirect to the long URL (307) |
+| Endpoint                                    | Access               | Purpose                                             |
+| ------------------------------------------- | -------------------- | --------------------------------------------------- |
+| `POST /auth/register`                       | Public               | Create account                                      |
+| `POST /auth/login`                          | Public, rate-limited | Log in, get JWT                                     |
+| `GET /auth/me`                              | Authenticated        | Current user                                        |
+| `DELETE /auth/me`                           | Authenticated        | Delete account (snapshots all urls first)           |
+| `POST /urls/preview`                        | Authenticated        | Title, description, tags, reachability, alias ideas |
+| `POST /urls`                                | Authenticated        | Create url, or return the existing one              |
+| `GET /urls?q=&kind=&expiry=&limit=&offset=` | Authenticated        | Search, filter, paginate your urls                  |
+| `GET /urls/export-data?format=csv\|json`    | Authenticated        | Export your urls                                    |
+| `DELETE /urls/{short_code}`                 | Owner                | Delete url (snapshotted first)                      |
+| `GET /admin/stats`                          | Admin                | Stats, charts, top users, recent lists              |
+| `GET /admin/export-data`                    | Admin                | Export users, urls, deletions, expirations          |
+| `GET /health`                               | Public               | `{"status":"ok"}`                                   |
+| `GET /{short_code}`                         | Public               | Redirect to the long URL (307)                      |
 
 Full feature inventory: [FEATURES.md](FEATURES.md).
 
 ## Configuration
 
-| Variable | Required | Default | Purpose |
-|---|---|---|---|
-| `JWT_SECRET` | Yes | - | Signing secret, min. 32 bytes |
-| `DATABASE_URL` | No | SQLite file | PostgreSQL in production |
-| `REDIS_URL` | No | Off | Redirect cache and shared rate-limit storage |
-| `ADMIN_USERNAME` | No | - | Comma-separated admin usernames |
-| `CORS_ORIGINS` | No | `localhost:5173,localhost:3000` | Allowed frontend origins |
-| `ACCESS_TOKEN_MINUTES` | No | `30` | JWT lifetime |
-| `VITE_API_URL` | No | `http://localhost:8000` | Frontend API base URL |
+| Variable               | Required | Default                         | Purpose                                      |
+| ---------------------- | -------- | ------------------------------- | -------------------------------------------- |
+| `JWT_SECRET`           | Yes      | -                               | Signing secret, min. 32 bytes                |
+| `DATABASE_URL`         | No       | SQLite file                     | PostgreSQL in production                     |
+| `REDIS_URL`            | No       | Off                             | Redirect cache and shared rate-limit storage |
+| `ADMIN_USERNAME`       | No       | -                               | Comma-separated admin usernames              |
+| `CORS_ORIGINS`         | No       | `localhost:5173,localhost:3000` | Allowed frontend origins                     |
+| `ACCESS_TOKEN_MINUTES` | No       | `30`                            | JWT lifetime                                 |
+| `VITE_API_URL`         | No       | `http://localhost:8000`         | Frontend API base URL                        |
 
 ## Project structure
 
@@ -146,7 +149,7 @@ FEATURES.md     Complete feature inventory
 # Backend tests
 cd backend && uv run pytest
 
-# Seed fake data (users, links, deletions, expirations)
+# Seed fake data (users, urls, deletions, expirations)
 cd backend && uv run python seed.py --users 10 --urls 5 --list
 
 # Frontend lint and build
@@ -162,4 +165,4 @@ cd frontend && npm run lint && npm run build
 
 ## Known limitations
 
-Shortli deliberately does not ship click analytics, link editing after creation, password reset, email verification, API keys, custom domains, or bulk actions. The full list is in [FEATURES.md](FEATURES.md).
+Shortli deliberately does not ship click analytics, url editing after creation, password reset, email verification, API keys, custom domains, or bulk actions. The full list is in [FEATURES.md](FEATURES.md).
