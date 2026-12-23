@@ -78,6 +78,7 @@ const AdminPanel = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [exporting, setExporting] = useState(null);
+  const [activeTab, setActiveTab] = useState("top-users");
 
   useEffect(() => {
     let cancelled = false;
@@ -146,6 +147,13 @@ const AdminPanel = () => {
         ["Deleted users last 7 days", stats.deleted_users_last_7_days],
       ]
     : [];
+
+  const listTabs = [
+    ["top-users", "Top users"],
+    ["recent-urls", "Recent urls"],
+    ["recent-deletions", "Recent deletions"],
+    ["recent-user-deletions", "Recent user deletions"],
+  ];
 
   return (
     <section className="py-10">
@@ -226,9 +234,33 @@ const AdminPanel = () => {
               />
             </div>
 
-            <h2 className="mt-12 border-b-[3px] border-black pb-3 font-display text-2xl uppercase leading-none">
-              Top users
-            </h2>
+            <div
+              className="mt-12 flex flex-wrap gap-2"
+              role="tablist"
+              aria-label="Admin lists"
+            >
+              {listTabs.map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  id={`tab-${id}`}
+                  aria-selected={activeTab === id}
+                  aria-controls={`panel-${id}`}
+                  onClick={() => setActiveTab(id)}
+                  className={`inline-flex cursor-pointer items-center border-[3px] border-black px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-black hover:text-white active:border-[5px] ${activeTab === id ? "bg-black text-white" : "bg-white"} ${focusClass}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {activeTab === "top-users" && (
+              <div
+                role="tabpanel"
+                id="panel-top-users"
+                aria-labelledby="tab-top-users"
+              >
             {stats.top_users.length === 0 ? (
               <p className="mt-6 border-[3px] border-black bg-white p-6 font-mono text-sm">
                 No users yet.
@@ -261,10 +293,15 @@ const AdminPanel = () => {
                 ))}
               </ul>
             )}
+              </div>
+            )}
 
-            <h2 className="mt-12 border-b-[3px] border-black pb-3 font-display text-2xl uppercase leading-none">
-              Recent urls
-            </h2>
+            {activeTab === "recent-urls" && (
+              <div
+                role="tabpanel"
+                id="panel-recent-urls"
+                aria-labelledby="tab-recent-urls"
+              >
             {stats.recent_links.length === 0 ? (
               <p className="mt-6 border-[3px] border-black bg-white p-6 font-mono text-sm">
                 No urls yet.
@@ -310,10 +347,15 @@ const AdminPanel = () => {
                 ))}
               </ul>
             )}
+              </div>
+            )}
 
-            <h2 className="mt-12 border-b-[3px] border-black pb-3 font-display text-2xl uppercase leading-none">
-              Recent deletions
-            </h2>
+            {activeTab === "recent-deletions" && (
+              <div
+                role="tabpanel"
+                id="panel-recent-deletions"
+                aria-labelledby="tab-recent-deletions"
+              >
             {stats.recent_deletions.length === 0 ? (
               <p className="mt-6 border-[3px] border-black bg-white p-6 font-mono text-sm">
                 No deletions recorded yet.
@@ -355,10 +397,15 @@ const AdminPanel = () => {
                 ))}
               </ul>
             )}
+              </div>
+            )}
 
-            <h2 className="mt-12 border-b-[3px] border-black pb-3 font-display text-2xl uppercase leading-none">
-              Recent user deletions
-            </h2>
+            {activeTab === "recent-user-deletions" && (
+              <div
+                role="tabpanel"
+                id="panel-recent-user-deletions"
+                aria-labelledby="tab-recent-user-deletions"
+              >
             {stats.recent_user_deletions.length === 0 ? (
               <p className="mt-6 border-[3px] border-black bg-white p-6 font-mono text-sm">
                 No user deletions recorded yet.
@@ -388,6 +435,8 @@ const AdminPanel = () => {
                   </li>
                 ))}
               </ul>
+            )}
+              </div>
             )}
           </>
         )
