@@ -18,6 +18,13 @@ export function clearAccessToken() {
   localStorage.removeItem(ACCESS_TOKEN_KEY);
 }
 
+// Present only when signed in: guest create/preview must send no header at
+// all (an invalid one is a 401 on the backend, not a silent guest downgrade).
+function authHeaders() {
+  const token = getAccessToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 export async function getCurrentUser() {
   const token = getAccessToken();
   if (!token) {
@@ -132,7 +139,7 @@ export async function createUrl({ long_url, title, custom_alias, expires_at }) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${getAccessToken()}`,
+        ...authHeaders(),
       },
       body: JSON.stringify({ long_url, title, custom_alias, expires_at }),
     });
@@ -191,7 +198,7 @@ export async function previewUrl(longUrl) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${getAccessToken()}`,
+        ...authHeaders(),
       },
       body: JSON.stringify({ url: longUrl }),
     });

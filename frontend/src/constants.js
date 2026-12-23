@@ -48,7 +48,7 @@ const faqs = [
   {
     question: "Do I need an account to create a short url?",
     answer:
-      "Yes. Urls are created from your account, so everything you shorten shows up together in your dashboard. Anyone with a short url can open it without signing in.",
+      "No. Paste a url on the home page and get a short link right away. Guest links expire after 30 days and cannot use custom aliases. Create a free account to keep your urls in a dashboard, set titles and expiries, and pick your own aliases. Anyone with a short url can open it without signing in.",
   },
   {
     question: "Can I choose my own short code?",

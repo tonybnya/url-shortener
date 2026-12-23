@@ -58,7 +58,7 @@ app.state.limiter = limiter
 async def rate_limit_exceeded_handler(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(
         status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-        content={"detail": "Too many login attempts, try again later"},
+        content={"detail": "Too many requests, try again later"},
     )
 
 

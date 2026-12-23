@@ -64,6 +64,10 @@ def test_ko_register_rejects_duplicate_username(client):
     assert register(client).status_code == 409
 
 
+def test_ko_register_rejects_guest_username(client):
+    assert register(client, username="__guest__").status_code == 409
+
+
 def test_ko_login_rejects_wrong_password(client):
     register(client)
     assert login(client, password="wrongpass").status_code == 401

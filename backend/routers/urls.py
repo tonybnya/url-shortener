@@ -14,13 +14,13 @@ import string
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from html.parser import HTMLParser
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
@@ -28,8 +28,9 @@ from sqlmodel import Session, col, select
 from cache import delete_cached, get_cached, set_cached
 from database import SessionDep
 from models import Url, User, snapshot_deleted_url, snapshot_expired_url
-from routers.auth import CurrentUser
+from routers.auth import GUEST_USERNAME, CurrentUser, OptionalCurrentUser, limiter
 from schemas import UrlCreate, UrlPage, UrlPreview, UrlPreviewRequest, UrlRead
+from security import DUMMY_PASSWORD_HASH
 
 router = APIRouter(prefix="/urls", tags=["urls"])
 
@@ -50,6 +51,31 @@ ALPHABET = string.ascii_letters + string.digits
 RESERVED_ALIASES = {"health", "assets", "export"}
 MAX_CODE_ATTEMPTS = 5
 LONG_URL_CACHE_TTL_SECONDS = 60 * 60 * 24
+# Guest links are disposable: capped at this lifetime, no custom aliases.
+GUEST_MAX_AGE = timedelta(days=30)
+
+
+def get_guest_user(session: Session) -> User:
+    """Fetch (creating on first use) the shared owner of guest urls."""
+    guest = session.scalars(
+        select(User).where(col(User.username) == GUEST_USERNAME)
+    ).first()
+    if guest is not None:
+        return guest
+    guest = User(username=GUEST_USERNAME, password_hash=DUMMY_PASSWORD_HASH)
+    session.add(guest)
+    try:
+        session.commit()
+    except IntegrityError:
+        # A concurrent create won the race; use its row.
+        session.rollback()
+        guest = session.scalars(
+            select(User).where(col(User.username) == GUEST_USERNAME)
+        ).first()
+        assert guest is not None
+        return guest
+    session.refresh(guest)
+    return guest
 
 
 def hash_long_url(long_url: str) -> str:
@@ -339,8 +365,12 @@ def check_url_reachable(url: str) -> None:
 
 
 @router.post("/preview", response_model=UrlPreview)
+@limiter.limit("20/minute")
 def preview_url(
-    data: UrlPreviewRequest, user: CurrentUser, session: SessionDep
+    request: Request,
+    data: UrlPreviewRequest,
+    user: OptionalCurrentUser,
+    session: SessionDep,
 ) -> UrlPreview:
     url = str(data.url)
     _assert_public_url(url)
@@ -373,13 +403,21 @@ def preview_url(
 
 
 @router.post("", response_model=UrlRead, status_code=status.HTTP_201_CREATED)
+@limiter.limit("10/minute")
 def create_url(
+    request: Request,
     url_data: UrlCreate,
-    user: CurrentUser,
+    user: OptionalCurrentUser,
     session: SessionDep,
     response: Response,
 ) -> Url:
     custom_alias = url_data.custom_alias
+    is_guest = user is None
+    if is_guest and custom_alias is not None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Sign up to use a custom alias",
+        )
     # "health", "assets" and "export" collide with root-level routes and
     # paths, so they can never redirect. Reject them (any case) as taken
     # before dedupe, with the same 409 the dashboard displays for taken
@@ -388,32 +426,40 @@ def create_url(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="Short code already exists"
         )
+    owner = user if user is not None else get_guest_user(session)
+    # Guests share one owner, so a resubmit must not rewrite another guest's
+    # title; only the first create sets it.
+    dedupe_title = None if is_guest else url_data.title
+    expires_at = url_data.expires_at
+    if is_guest:
+        cap = datetime.now(UTC) + GUEST_MAX_AGE
+        expires_at = cap if expires_at is None else min(expires_at, cap)
     long_url = str(url_data.long_url)
     url_hash = hash_long_url(long_url)
-    cache_key = long_url_cache_key(user.user_id, long_url)
+    cache_key = long_url_cache_key(owner.user_id, long_url)
 
     # One row per user per destination: re-submitting a known long URL returns
     # the existing short code (200) instead of minting another one, whatever
     # alias or expiry is requested. Expired rows are purged first so they do
     # not block a fresh code. Redis is only a shortcut.
-    purge_expired_urls(session, user_id=user.user_id)
+    purge_expired_urls(session, user_id=owner.user_id)
 
     cached_code = get_cached(cache_key)
     if cached_code is not None:
         cached_url = session.get(Url, cached_code)
         if (
             cached_url is not None
-            and cached_url.user_id == user.user_id
+            and cached_url.user_id == owner.user_id
             and cached_url.long_url == long_url
         ):
             response.status_code = status.HTTP_200_OK
-            return apply_title(session, cached_url, url_data.title)
+            return apply_title(session, cached_url, dedupe_title)
 
-    existing_url = find_user_url(session, user.user_id, url_hash)
+    existing_url = find_user_url(session, owner.user_id, url_hash)
     if existing_url is not None:
         set_cached(cache_key, existing_url.short_code, LONG_URL_CACHE_TTL_SECONDS)
         response.status_code = status.HTTP_200_OK
-        return apply_title(session, existing_url, url_data.title)
+        return apply_title(session, existing_url, dedupe_title)
 
     # Only new destinations are probed; resubmits of known URLs returned above.
     check_url_reachable(long_url)
@@ -427,8 +473,8 @@ def create_url(
             long_url=long_url,
             url_hash=url_hash,
             title=url_data.title,
-            user_id=user.user_id,
-            expires_at=url_data.expires_at,
+            user_id=owner.user_id,
+            expires_at=expires_at,
         )
         session.add(url)
         try:
@@ -437,10 +483,10 @@ def create_url(
             session.rollback()
             # A concurrent create won the race: the partial unique index
             # rejected this row, so return the winner instead of 409.
-            existing_url = find_user_url(session, user.user_id, url_hash)
+            existing_url = find_user_url(session, owner.user_id, url_hash)
             if existing_url is not None:
                 response.status_code = status.HTTP_200_OK
-                return apply_title(session, existing_url, url_data.title)
+                return apply_title(session, existing_url, dedupe_title)
             continue
         session.refresh(url)
         set_cached(cache_key, url.short_code, LONG_URL_CACHE_TTL_SECONDS)

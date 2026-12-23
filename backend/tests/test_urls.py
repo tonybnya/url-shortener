@@ -376,8 +376,83 @@ def test_list_paginates_with_limit_and_offset(client):
     }
 
 
-def test_create_requires_auth(client):
-    assert create_url(client, {}).status_code == 401
+def test_guest_create_short_url_with_forced_expiry(client):
+    before = datetime.now(UTC)
+    response = create_url(client, {})
+    assert response.status_code == 201
+    body = response.json()
+    assert len(body["short_code"]) == 6
+    assert body["is_custom_alias"] is False
+    expires_at = datetime.fromisoformat(body["expires_at"])
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=UTC)
+    age = expires_at - before
+    assert timedelta(days=29) < age <= timedelta(days=30, seconds=60)
+
+
+def test_guest_short_url_redirects(client):
+    short_code = create_url(client, {}).json()["short_code"]
+
+    response = client.get(f"/{short_code}", follow_redirects=False)
+
+    assert response.status_code == 307
+    assert response.headers["location"] == "https://example.com/page"
+
+
+def test_guest_create_caps_requested_expiry(client):
+    far_future = (datetime.now(UTC) + timedelta(days=90)).isoformat()
+    response = create_url(client, {}, expires_at=far_future)
+    assert response.status_code == 201
+    expires_at = datetime.fromisoformat(response.json()["expires_at"])
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=UTC)
+    assert expires_at <= datetime.now(UTC) + timedelta(days=30, seconds=60)
+
+
+def test_guest_create_rejects_custom_alias(client):
+    response = create_url(client, {}, custom_alias="promo1")
+    assert response.status_code == 403
+
+
+def test_guest_dedupe_returns_same_code_without_mutating_title(client):
+    first = create_url(client, {}, title="First")
+    assert first.status_code == 201
+
+    second = create_url(client, {}, title="Second")
+    assert second.status_code == 200
+    assert second.json()["short_code"] == first.json()["short_code"]
+    assert second.json()["title"] == "First"
+
+
+def test_guest_cannot_list_delete_or_export(client):
+    short_code = create_url(client, {}).json()["short_code"]
+
+    assert client.get(f"{BASE}/urls").status_code == 401
+    assert client.delete(f"{BASE}/urls/{short_code}").status_code == 401
+    assert client.get(f"{BASE}/urls/export-data").status_code == 401
+    # Still alive: failed delete must not have removed the guest link.
+    assert client.get(f"/{short_code}", follow_redirects=False).status_code == 307
+
+
+def test_create_with_invalid_token_is_not_a_guest(client):
+    headers = {"Authorization": "Bearer not-a-token"}
+    assert create_url(client, headers).status_code == 401
+
+
+def test_guest_create_is_rate_limited(client):
+    for index in range(10):
+        response = create_url(client, {}, long_url=f"https://example.com/guest-{index}")
+        assert response.status_code == 201
+
+    limited = create_url(client, {}, long_url="https://example.com/guest-over")
+    assert limited.status_code == 429
+
+
+def test_signed_in_create_still_never_expires_by_default(client):
+    headers = auth_headers(client)
+    response = create_url(client, headers)
+    assert response.status_code == 201
+    assert response.json()["expires_at"] is None
 
 
 def test_delete_own_url_removes_it(client):

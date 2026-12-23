@@ -34,6 +34,12 @@ from security import (
 router = APIRouter(prefix="/auth", tags=["auth"])
 bearer_scheme = HTTPBearer(auto_error=False)
 
+# Owner of urls shortened without an account. A real user row (never able to
+# log in: its password hash can never match) so existing ownership, dedupe,
+# snapshot, and admin logic keep working with no schema change. Registration
+# of this name is rejected below.
+GUEST_USERNAME = "__guest__"
+
 
 def build_limiter(redis_url: str | None = None) -> Limiter:
     # Shared Redis storage when REDIS_URL is set, so limits survive restarts
@@ -69,6 +75,10 @@ class TokenResponse(BaseModel):
 
 @router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
 def register(user_data: UserCreate, session: SessionDep) -> User:
+    if user_data.username == GUEST_USERNAME:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="Username already exists"
+        )
     user = User(
         username=user_data.username, password_hash=hash_password(user_data.password)
     )
@@ -111,18 +121,12 @@ def login(request: Request, credentials: LoginRequest, session: SessionDep) -> d
     }
 
 
-def get_current_user(
-    auth: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
-    session: SessionDep,
-) -> User:
+def _load_user(auth: HTTPAuthorizationCredentials, session: SessionDep) -> User:
     unauthorized = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Invalid or expired access token",
         headers={"WWW-Authenticate": "Bearer"},
     )
-
-    if auth is None:
-        raise unauthorized
 
     try:
         user_id = decode_access_token(auth.credentials)
@@ -136,7 +140,33 @@ def get_current_user(
     return user
 
 
+def get_current_user(
+    auth: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+    session: SessionDep,
+) -> User:
+    if auth is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired access token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return _load_user(auth, session)
+
+
+def get_optional_current_user(
+    auth: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+    session: SessionDep,
+) -> User | None:
+    # No header means guest. A present-but-invalid token still 401s, so a
+    # signed-in user with an expired session never silently creates a guest
+    # link they cannot manage.
+    if auth is None:
+        return None
+    return _load_user(auth, session)
+
+
 CurrentUser = Annotated[User, Depends(get_current_user)]
+OptionalCurrentUser = Annotated[User | None, Depends(get_optional_current_user)]
 
 
 @router.get("/me", response_model=UserRead)

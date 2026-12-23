@@ -18,6 +18,7 @@ https://shortli.fastapicloud.dev/{short_code}
 - Features section describing custom aliases, titles, and expiry dates.
 - FAQ accordion.
 - Calls to action leading visitors into authentication or the dashboard.
+- A quick-shorten form in the hero: paste a long url and get a short link without an account. Guest links expire after 30 days and cannot use custom aliases or be managed; signed-in visitors create through the same form into their own dashboard.
 
 ### Health check
 
@@ -109,8 +110,9 @@ Before a genuinely new short url is created, the backend probes the destination.
 
 ### Deduplication and reserved aliases
 
-- Deduplication is scoped per user and destination URL.
+- Deduplication is scoped per user and destination URL. Guest creations share one reserved guest owner, so guests also dedupe against each other and a resubmit never rewrites the first guest's title.
 - Resubmitting an already-shortened long URL returns the existing code with HTTP `200` and the UI message “Url already exists”.
+- Guests (no access token) may create and preview, rate-limited per IP (10 creates/minute, 20 previews/minute). Their links always expire within 30 days and reject custom aliases with `403`. An invalid access token is `401`, never a silent guest downgrade. Listing, exporting, and deleting still require the owner account.
 - A newly created code returns HTTP `201` and the UI message “Url shortened”.
 - If a custom alias is supplied for a URL that already has a code, the existing code is returned rather than creating a second url.
 - Reserved custom aliases, in any letter case, are:
@@ -344,7 +346,7 @@ Password hashes are never included in admin exports.
 ### Users
 
 - UUID primary key
-- Unique username
+- Unique username. The reserved username `__guest__` owns guest-created urls and cannot be registered or logged into.
 - Argon2 password hash
 - Created and updated timestamps
 - Derived `is_admin` property based on environment configuration
@@ -381,8 +383,8 @@ Append-only audit snapshots written when URLs are purged because their expiry pa
 | `POST /api/v1/auth/login`          | Public, rate-limited | Log in and receive a JWT                                            |
 | `GET /api/v1/auth/me`              | Authenticated        | Get current user                                                    |
 | `DELETE /api/v1/auth/me`           | Authenticated        | Delete account and snapshot its URLs                                |
-| `POST /api/v1/urls/preview`        | Authenticated        | Fetch title, description, tags, reachability, and alias suggestions |
-| `POST /api/v1/urls`                | Authenticated        | Create or return the existing short url                             |
+| `POST /api/v1/urls/preview`        | Public, rate-limited | Fetch title, description, tags, reachability, and alias suggestions |
+| `POST /api/v1/urls`                | Optional auth        | Create or return the existing short url. Guests: 30-day expiry cap, no custom alias |
 | `GET /api/v1/urls`                 | Authenticated        | List the user's URLs with search, filters, and pagination           |
 | `GET /api/v1/urls/export-data`     | Authenticated        | Export only the caller's URLs as CSV or JSON                        |
 | `DELETE /api/v1/urls/{short_code}` | Authenticated owner  | Delete a URL and snapshot it                                        |

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
@@ -6,15 +7,52 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "../components/ui/accordion";
+import { ErrorMessage } from "../components/ErrorMessage";
+import { Spinner } from "../components/Spinner";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { faqs, features, steps } from "../constants";
+import { createUrl, getAccessToken, getShortUrl } from "../lib/api";
 import {
   focusClass,
+  inputClass,
   primaryButtonClass,
   secondaryButtonClass,
 } from "../lib/classes";
 
 const LandingPage = () => {
+  const [signedIn] = useState(() => Boolean(getAccessToken()));
+  const [longUrl, setLongUrl] = useState("");
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState(null);
+  const [creating, setCreating] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setError(null);
+    setCreating(true);
+    try {
+      const { url } = await createUrl({ long_url: longUrl.trim() });
+      setResult(getShortUrl(url.short_code));
+      setCopied(false);
+      setLongUrl("");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(result);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError("Could not copy the url. Copy it from the address bar instead.");
+    }
+  };
+
   return (
     <div className="space-y-20 py-10">
       {/* Hero */}
@@ -34,13 +72,86 @@ const LandingPage = () => {
             That is the whole product.
           </p>
           <div className="mt-8 flex flex-wrap gap-4">
-            <Link to="/auth" className={primaryButtonClass}>
+            <a href="#shorten" className={primaryButtonClass}>
               Shorten a url
-            </Link>
+            </a>
             <Link to="/dashboard" className={secondaryButtonClass}>
               View dashboard
             </Link>
           </div>
+          <form
+            id="shorten"
+            onSubmit={handleSubmit}
+            className="mt-8 scroll-mt-24 border-[3px] border-black bg-white p-5"
+          >
+            <label
+              htmlFor="guestLongUrl"
+              className="font-display text-sm uppercase leading-none"
+            >
+              Long url
+            </label>
+            <input
+              id="guestLongUrl"
+              name="guestLongUrl"
+              type="url"
+              required
+              maxLength={2048}
+              value={longUrl}
+              onChange={(event) => setLongUrl(event.target.value)}
+              placeholder="https://example.com/very/long/path"
+              className={inputClass}
+            />
+            <div className="mt-4 flex flex-wrap items-center gap-4">
+              <button
+                type="submit"
+                disabled={creating}
+                className={`${primaryButtonClass} cursor-pointer disabled:cursor-not-allowed disabled:border-[#CCCCCC] disabled:bg-[#F5F5F5] disabled:text-black`}
+              >
+                {creating ? (
+                  <span className="inline-flex items-center gap-2">
+                    <Spinner size={14} />
+                    Creating...
+                  </span>
+                ) : (
+                  "Shorten"
+                )}
+              </button>
+              <p className="font-mono text-xs">
+                {signedIn
+                  ? "Signed in: saved to your dashboard."
+                  : "No account needed. Guest links expire in 30 days."}
+              </p>
+            </div>
+            <ErrorMessage className="mt-4">{error}</ErrorMessage>
+            {result && (
+              <div className="mt-4 flex flex-wrap items-center gap-3 border-[3px] border-black bg-[#F0F0F0] px-4 py-3">
+                <a
+                  href={result}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="min-w-0 flex-1 break-all font-mono text-sm font-bold text-[#0000FF] underline decoration-[3px] underline-offset-4"
+                >
+                  {result}
+                </a>
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className={`${secondaryButtonClass} cursor-pointer`}
+                >
+                  {copied ? "Copied" : "Copy"}
+                </button>
+              </div>
+            )}
+            {!signedIn && (
+              <p className="mt-3 font-mono text-xs">
+                Want titles, custom aliases, and a dashboard?{" "}
+                <Link to="/auth" className="font-bold underline">
+                  Create a free account
+                </Link>
+                .
+              </p>
+            )}
+          </form>
           <p className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-xs uppercase tracking-[0.15em]">
             <span>6-char codes</span>
             <span aria-hidden="true" className="inline-block size-2 bg-black" />
@@ -190,14 +301,14 @@ const LandingPage = () => {
           Make it short.
         </h2>
         <p className="mt-5 max-w-xl text-lg leading-relaxed">
-          Create an account, paste a url, and share the short version. Takes
-          less time than reading this sentence.
+          Paste a url and it just works. Create a free account when you want
+          titles, custom aliases, and a dashboard that keeps them.
         </p>
         <Link
           to="/auth"
           className="mt-8 inline-flex items-center justify-center border-[3px] border-white bg-white px-6 py-3 text-sm font-semibold uppercase tracking-[0.15em] text-black hover:bg-black hover:text-white active:border-[5px] focus-visible:outline-2 focus-visible:outline-[#0000FF]"
         >
-          Create your first url
+          Create a free account
         </Link>
       </section>
     </div>

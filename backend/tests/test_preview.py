@@ -75,8 +75,23 @@ def test_tags_classify_shopping_and_travel():
     assert "travel" in travel["tags"]
 
 
-def test_preview_requires_auth(client):
+def test_preview_works_without_auth(client, monkeypatch):
+    import routers.urls as urls_module
+
+    monkeypatch.setattr(urls_module, "fetch_url_text", lambda url: (OG_HTML, 200))
+
     response = client.post(f"{BASE}/urls/preview", json={"url": "https://example.com"})
+
+    assert response.status_code == 200
+    assert response.json()["title"] == "OG Title"
+
+
+def test_preview_with_invalid_token_is_rejected(client):
+    response = client.post(
+        f"{BASE}/urls/preview",
+        json={"url": "https://example.com"},
+        headers={"Authorization": "Bearer not-a-token"},
+    )
     assert response.status_code == 401
 
 
