@@ -5,7 +5,7 @@ import {
   QrCode01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Link } from "react-router-dom";
 
@@ -19,7 +19,12 @@ import { ErrorMessage } from "../components/ErrorMessage";
 import { Spinner } from "../components/Spinner";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { faqs, features, steps } from "../constants";
-import { createUrl, getAccessToken, getShortUrl } from "../lib/api";
+import {
+  createUrl,
+  getAccessToken,
+  getCurrentUser,
+  getShortUrl,
+} from "../lib/api";
 import {
   focusClass,
   inputClass,
@@ -28,7 +33,25 @@ import {
 } from "../lib/classes";
 
 const LandingPage = () => {
-  const [signedIn] = useState(() => Boolean(getAccessToken()));
+  const [signedIn, setSignedIn] = useState(() => Boolean(getAccessToken()));
+
+  // A stored token alone does not mean signed in (it may be expired, and the
+  // backend rejects invalid tokens instead of treating them as guest).
+  // Validate it; getCurrentUser clears a dead token, restoring guest mode.
+  useEffect(() => {
+    if (!getAccessToken()) {
+      return;
+    }
+    let cancelled = false;
+    getCurrentUser().then((me) => {
+      if (!cancelled) {
+        setSignedIn(Boolean(me));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [longUrl, setLongUrl] = useState("");
   const [result, setResult] = useState(null);
   const [resultCode, setResultCode] = useState(null);
@@ -234,6 +257,11 @@ const LandingPage = () => {
                       />
                     </button>
                   </div>
+                  {!signedIn && (
+                    <p className="font-mono text-xs">
+                      This short url expires in 24 hours.
+                    </p>
+                  )}
                 </div>
                 {qrOpen && (
                   <div
