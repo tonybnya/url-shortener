@@ -31,7 +31,7 @@ export function Footer() {
               <span className="sr-only">SHORTLI - home</span>
             </Link>
             <p className="mt-4 max-w-xs font-mono text-sm leading-relaxed">
-              Paste a long link. Get a short one.
+              Paste a long url. Get a short one.
             </p>
           </div>
 
@@ -59,9 +59,7 @@ export function Footer() {
               strokeWidth={2}
               aria-hidden="true"
             />
-            <span>
-              {new Date().getFullYear()} SHORTLI
-            </span>
+            <span>{new Date().getFullYear()} SHORTLI</span>
           </p>
           <a
             href="#top"

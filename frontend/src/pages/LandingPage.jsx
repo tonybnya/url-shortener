@@ -35,7 +35,7 @@ const LandingPage = () => {
           </p>
           <div className="mt-8 flex flex-wrap gap-4">
             <Link to="/auth" className={primaryButtonClass}>
-              Shorten a link
+              Shorten a url
             </Link>
             <Link to="/dashboard" className={secondaryButtonClass}>
               View dashboard
@@ -53,7 +53,7 @@ const LandingPage = () => {
         <div className="border-[5px] border-black bg-white">
           <div className="flex items-center justify-between border-b-[3px] border-black px-5 py-3">
             <span className="font-display text-sm uppercase tracking-wide">
-              Example link
+              Example url
             </span>
             <span className="font-mono text-xs uppercase tracking-[0.2em]">
               Before / after
@@ -190,14 +190,14 @@ const LandingPage = () => {
           Make it short.
         </h2>
         <p className="mt-5 max-w-xl text-lg leading-relaxed">
-          Create an account, paste a link, and share the short version. Takes
+          Create an account, paste a url, and share the short version. Takes
           less time than reading this sentence.
         </p>
         <Link
           to="/auth"
           className="mt-8 inline-flex items-center justify-center border-[3px] border-white bg-white px-6 py-3 text-sm font-semibold uppercase tracking-[0.15em] text-black hover:bg-black hover:text-white active:border-[5px] focus-visible:outline-2 focus-visible:outline-[#0000FF]"
         >
-          Create your first link
+          Create your first url
         </Link>
       </section>
     </div>

@@ -106,9 +106,7 @@ export function Header() {
   };
 
   return (
-    <header
-      className="sticky top-0 z-50 border-b-[3px] border-black bg-white"
-    >
+    <header className="sticky top-0 z-50 border-b-[3px] border-black bg-white">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-6">
         <Link
           to="/"
@@ -221,7 +219,7 @@ export function Header() {
                     strokeWidth={2}
                     className="mr-2"
                   />
-                  My Links
+                  My Urls
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={handleLogout}
@@ -315,8 +313,8 @@ export function Header() {
               id="delete-account-description"
               className="mt-4 font-mono text-sm leading-relaxed"
             >
-              This permanently deletes your account and all of your short
-              urls. This action cannot be undone.
+              This permanently deletes your account and all of your short urls.
+              This action cannot be undone.
             </p>
             <div className="mt-6 flex flex-wrap justify-end gap-2">
               <button
