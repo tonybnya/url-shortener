@@ -163,6 +163,7 @@ const LandingPage = () => {
             )}
           </form>
 
+          {/* Example url card hidden for now.
           <div className="border-[5px] border-black bg-white">
             <div className="flex items-center justify-between border-b-[3px] border-black px-5 py-3 [@media(max-height:850px)]:py-2">
               <span className="font-display text-sm uppercase tracking-wide">
@@ -210,6 +211,7 @@ const LandingPage = () => {
               Clicks redirect instantly. No account needed to visit.
             </p>
           </div>
+          */}
         </div>
       </section>
 
