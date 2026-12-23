@@ -71,7 +71,6 @@ const LandingPage = () => {
             share. Add a title, claim a custom alias, or set an expiry date.
             That is the whole product.
           </p>
-          {/* Hero CTAs hidden for now; the shorten form below is the entry point.
           <div className="mt-8 flex flex-wrap gap-4">
             <a href="#shorten" className={primaryButtonClass}>
               Shorten a url
@@ -80,11 +79,20 @@ const LandingPage = () => {
               View dashboard
             </Link>
           </div>
-          */}
+          <p className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-xs uppercase tracking-[0.15em] [@media(max-height:850px)]:mt-4">
+            <span>6-char codes</span>
+            <span aria-hidden="true" className="inline-block size-2 bg-black" />
+            <span>Custom aliases</span>
+            <span aria-hidden="true" className="inline-block size-2 bg-black" />
+            <span>Titles + expiry</span>
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-6 [@media(max-height:850px)]:gap-4">
           <form
             id="shorten"
             onSubmit={handleSubmit}
-            className="mt-8 scroll-mt-24 border-[3px] border-black bg-white p-5 lg:mt-6 [@media(max-height:850px)]:p-4"
+            className="scroll-mt-24 border-[3px] border-black bg-white p-5 [@media(max-height:850px)]:p-4"
           >
             <label
               htmlFor="guestLongUrl"
@@ -103,7 +111,7 @@ const LandingPage = () => {
               placeholder="https://example.com/very/long/path"
               className={inputClass}
             />
-            <div className="mt-4 flex flex-wrap items-center gap-4">
+            <div className="mt-4 flex flex-wrap items-center gap-4 [@media(max-height:850px)]:mt-3">
               <button
                 type="submit"
                 disabled={creating}
@@ -145,7 +153,7 @@ const LandingPage = () => {
               </div>
             )}
             {!signedIn && (
-              <p className="mt-3 font-mono text-xs">
+              <p className="mt-3 font-mono text-xs [@media(max-height:850px)]:mt-2">
                 Want titles, custom aliases, and a dashboard?{" "}
                 <Link to="/auth" className="font-bold underline">
                   Create a free account
@@ -154,61 +162,54 @@ const LandingPage = () => {
               </p>
             )}
           </form>
-          <p className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-xs uppercase tracking-[0.15em] [@media(max-height:850px)]:mt-4">
-            <span>6-char codes</span>
-            <span aria-hidden="true" className="inline-block size-2 bg-black" />
-            <span>Custom aliases</span>
-            <span aria-hidden="true" className="inline-block size-2 bg-black" />
-            <span>Titles + expiry</span>
-          </p>
-        </div>
 
-        <div className="border-[5px] border-black bg-white">
-          <div className="flex items-center justify-between border-b-[3px] border-black px-5 py-3">
-            <span className="font-display text-sm uppercase tracking-wide">
-              Example url
-            </span>
-            <span className="font-mono text-xs uppercase tracking-[0.2em]">
-              Before / after
-            </span>
-          </div>
-          <dl>
-            <div className="border-b-[3px] border-black px-5 py-4">
-              <dt className="font-mono text-xs uppercase tracking-[0.2em]">
-                Long url
-              </dt>
-              <dd className="mt-2 break-all font-mono text-sm leading-relaxed">
-                https://example.com/products/very-long-product-name-12345
-              </dd>
+          <div className="border-[5px] border-black bg-white">
+            <div className="flex items-center justify-between border-b-[3px] border-black px-5 py-3 [@media(max-height:850px)]:py-2">
+              <span className="font-display text-sm uppercase tracking-wide">
+                Example url
+              </span>
+              <span className="font-mono text-xs uppercase tracking-[0.2em]">
+                Before / after
+              </span>
             </div>
-            <div className="border-b-[3px] border-black px-5 py-4">
-              <dt className="font-mono text-xs uppercase tracking-[0.2em]">
-                Short code
-              </dt>
-              <dd className="mt-2 font-display text-3xl uppercase leading-none">
-                /abc123
-              </dd>
-            </div>
-            <div className="flex gap-8 border-b-[3px] border-black px-5 py-4">
-              <div>
+            <dl>
+              <div className="border-b-[3px] border-black px-5 py-4 [@media(max-height:850px)]:py-3">
                 <dt className="font-mono text-xs uppercase tracking-[0.2em]">
-                  Title
+                  Long url
                 </dt>
-                <dd className="mt-2 text-base font-semibold">
-                  Summer sale page
+                <dd className="mt-2 break-all font-mono text-sm leading-relaxed [@media(max-height:850px)]:text-xs">
+                  https://example.com/products/very-long-product-name-12345
                 </dd>
               </div>
-              <div>
+              <div className="border-b-[3px] border-black px-5 py-4 [@media(max-height:850px)]:py-3">
                 <dt className="font-mono text-xs uppercase tracking-[0.2em]">
-                  Expires
+                  Short code
                 </dt>
-                <dd className="mt-2 text-base font-semibold">Never</dd>
+                <dd className="mt-2 font-display text-3xl uppercase leading-none [@media(max-height:850px)]:text-2xl">
+                  /abc123
+                </dd>
               </div>
-            </div>
-          </dl>
-          <p className="bg-black px-5 py-3 font-mono text-xs uppercase tracking-[0.15em] text-white">
-            Clicks redirect instantly. No account needed to visit.
-          </p>
+              <div className="flex gap-8 border-b-[3px] border-black px-5 py-4 [@media(max-height:850px)]:py-3">
+                <div>
+                  <dt className="font-mono text-xs uppercase tracking-[0.2em]">
+                    Title
+                  </dt>
+                  <dd className="mt-2 text-base font-semibold">
+                    Summer sale page
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-mono text-xs uppercase tracking-[0.2em]">
+                    Expires
+                  </dt>
+                  <dd className="mt-2 text-base font-semibold">Never</dd>
+                </div>
+              </div>
+            </dl>
+            <p className="bg-black px-5 py-3 font-mono text-xs uppercase tracking-[0.15em] text-white [@media(max-height:850px)]:py-2 [@media(max-height:850px)]:text-[10px]">
+              Clicks redirect instantly. No account needed to visit.
+            </p>
+          </div>
         </div>
       </section>
 
