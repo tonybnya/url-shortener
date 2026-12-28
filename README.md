@@ -134,6 +134,7 @@ Full feature inventory: [FEATURES.md](FEATURES.md).
 | `ADMIN_USERNAME`       | No       | -                               | Comma-separated admin usernames              |
 | `CORS_ORIGINS`         | No       | `localhost:5173,localhost:3000` | Allowed frontend origins                     |
 | `ACCESS_TOKEN_MINUTES` | No       | `30`                            | JWT lifetime                                 |
+| `LOG_LEVEL`            | No       | `INFO`                          | Backend stdout log level (`DEBUG`…`CRITICAL`) |
 | `VITE_API_URL`         | No       | `http://localhost:8000`         | Frontend API base URL                        |
 
 ## Project structure

@@ -4,9 +4,12 @@ Description : Optional Redis cache, fail-open when REDIS_URL is unset or Redis i
 Author      : @tonybnya
 """
 
+import logging
 import os
 
 import redis
+
+logger = logging.getLogger(__name__)
 
 _client: redis.Redis | None = None
 _client_url: str | None = None
@@ -32,7 +35,8 @@ def get_cached(key: str) -> str | None:
         return None
     try:
         value = client.get(key)
-    except redis.RedisError:
+    except redis.RedisError as exc:
+        logger.debug("Redis get failed (%s)", exc.__class__.__name__)
         return None
     if value is None:
         return None
@@ -45,8 +49,8 @@ def set_cached(key: str, value: str, ttl_seconds: int | None = None) -> None:
         return
     try:
         client.set(key, value, ex=ttl_seconds)
-    except redis.RedisError:
-        pass
+    except redis.RedisError as exc:
+        logger.debug("Redis set failed (%s)", exc.__class__.__name__)
 
 
 def delete_cached(key: str) -> None:
@@ -55,5 +59,5 @@ def delete_cached(key: str) -> None:
         return
     try:
         client.delete(key)
-    except redis.RedisError:
-        pass
+    except redis.RedisError as exc:
+        logger.debug("Redis delete failed (%s)", exc.__class__.__name__)

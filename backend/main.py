@@ -5,8 +5,10 @@ Author      : @tonybnya
 """
 
 import asyncio
+import logging
 import os
 import re
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -17,9 +19,17 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from slowapi.errors import RateLimitExceeded
 from sqlmodel import Session
 
-from database import SessionDep, create_db_and_tables, engine
-from routers import admin, auth, urls
-from routers.auth import limiter
+from app_logging import setup_logging
+
+# Must run before routers.auth import: it builds the limiter at import time
+# and logs via logging instead of print.
+setup_logging()
+
+from database import SessionDep, create_db_and_tables, engine  # noqa: E402
+from routers import admin, auth, urls  # noqa: E402
+from routers.auth import limiter  # noqa: E402
+
+logger = logging.getLogger(__name__)
 
 cors_origins = [
     origin.strip()
@@ -36,7 +46,7 @@ async def purge_expired_loop() -> None:
             with Session(engine) as session:
                 urls.purge_expired_urls(session)
         except Exception:
-            pass
+            logger.exception("purge_expired_urls failed")
         await asyncio.sleep(3600)
 
 
@@ -71,6 +81,29 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    # Path and status only: never query string, headers, or body.
+    start = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        logger.exception("%s %s unhandled error", request.method, request.url.path)
+        raise
+    duration_ms = (time.perf_counter() - start) * 1000
+    log = logger.debug if request.url.path == "/health" else logger.info
+    log(
+        "%s %s %s %.1fms",
+        request.method,
+        request.url.path,
+        response.status_code,
+        duration_ms,
+    )
+    return response
+
+
 prefix: str = "/api/v1"
 app.include_router(auth.router, prefix=prefix)
 app.include_router(urls.router, prefix=prefix)
