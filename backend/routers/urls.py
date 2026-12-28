@@ -7,6 +7,7 @@ Author      : @tonybnya
 import csv
 import io
 import ipaddress
+import logging
 import json
 import secrets
 import socket
@@ -31,6 +32,8 @@ from models import Url, User, snapshot_deleted_url, snapshot_expired_url
 from routers.auth import GUEST_USERNAME, CurrentUser, OptionalCurrentUser, limiter
 from schemas import UrlCreate, UrlPage, UrlPreview, UrlPreviewRequest, UrlRead
 from security import DUMMY_PASSWORD_HASH
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/urls", tags=["urls"])
 
@@ -280,8 +283,8 @@ def extract_preview(html: str, url: str = "") -> dict:
     parser = _PreviewParser()
     try:
         parser.feed(html)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Preview parse failed (%s)", exc.__class__.__name__)
     title = _clean_text(parser.meta.get("og:title") or "".join(parser.title_parts))[
         :100
     ]

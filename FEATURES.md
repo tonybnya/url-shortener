@@ -483,6 +483,7 @@ Relevant environment variables include:
 - `REDIS_URL` — optional Redis for caching and shared rate-limit storage.
 - `ADMIN_USERNAME` — comma-separated administrator usernames.
 - `CORS_ORIGINS` — allowed frontend origins.
+- `LOG_LEVEL` — backend stdout log level (`DEBUG` to `CRITICAL`, default `INFO`); request lines are logged without query strings, headers, or secrets.
 - `VITE_API_URL` — frontend API base URL.
 - `VITE_ACCESS_TOKEN_KEY` — local-storage token key used by a build.
 

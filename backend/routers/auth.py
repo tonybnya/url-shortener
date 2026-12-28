@@ -4,8 +4,8 @@ Description : Authentication routers
 Author      : @tonybnya
 """
 
+import logging
 import os
-import sys
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -32,6 +32,8 @@ from security import (
     verify_password,
 )
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/auth", tags=["auth"])
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -52,10 +54,10 @@ def build_limiter(redis_url: str | None = None) -> Limiter:
             redis.Redis.from_url(url, socket_connect_timeout=5, socket_timeout=5).ping()
             return Limiter(key_func=get_remote_address, storage_uri=url)
         except redis.RedisError as exc:
-            print(
-                "Warning: Redis unreachable "
-                f"({exc.__class__.__name__}), using in-memory rate limiting",
-                file=sys.stderr,
+            # Exception class only: the Redis URL may embed credentials.
+            logger.warning(
+                "Redis unreachable (%s), using in-memory rate limiting",
+                exc.__class__.__name__,
             )
     return Limiter(key_func=get_remote_address)
 
